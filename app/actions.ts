@@ -23,7 +23,7 @@ import { suggest, type SuggestResult } from "@/lib/suggest";
 import { askGemini } from "@/lib/suggest/gemini";
 import { syncMaintenance } from "@/lib/sync";
 import { defaultSyncDeps } from "@/lib/sync-deps";
-import { doneFormSchema, maintenanceFormSchema, parseForm } from "@/lib/validation";
+import { doneFormSchema, formDataToValues, maintenanceFormSchema, parseForm } from "@/lib/validation";
 
 async function syncOrReauth(userId: string, m: Maintenance): Promise<void> {
   try {
@@ -50,7 +50,7 @@ export async function suggestAction(text: string): Promise<SuggestResult> {
 export async function createMaintenanceAction(_prev: FormState, formData: FormData): Promise<FormState> {
   const userId = await requireUserId();
   const parsed = parseForm(maintenanceFormSchema, formData);
-  if (!parsed.ok) return { error: parsed.error };
+  if (!parsed.ok) return { error: parsed.error, values: formDataToValues(formData) };
   const d = parsed.data;
 
   const nextDueAt = computeNextDue({
@@ -71,7 +71,7 @@ export async function updateMaintenanceAction(id: string, _prev: FormState, form
   const existing = await getMaintenance(userId, id);
   if (!existing) return { error: "Manutenção não encontrada" };
   const parsed = parseForm(maintenanceFormSchema, formData);
-  if (!parsed.ok) return { error: parsed.error };
+  if (!parsed.ok) return { error: parsed.error, values: formDataToValues(formData) };
   const d = parsed.data;
 
   const nextDueAt = d.lastDoneAt ? addInterval(d.lastDoneAt, d.intervalValue, d.intervalUnit) : existing.nextDueAt;
@@ -86,7 +86,7 @@ export async function markDoneAction(id: string, _prev: FormState, formData: For
   const existing = await getMaintenance(userId, id);
   if (!existing) return { error: "Manutenção não encontrada" };
   const parsed = parseForm(doneFormSchema, formData);
-  if (!parsed.ok) return { error: parsed.error };
+  if (!parsed.ok) return { error: parsed.error, values: formDataToValues(formData) };
   const d = parsed.data;
   const providerName = d.providerName ?? existing.providerName;
 
@@ -117,14 +117,20 @@ export async function deleteMaintenanceAction(id: string): Promise<void> {
   if (!existing) redirect("/");
 
   if (existing.calendarEventId) {
+    let reauth = false;
     try {
       const token = await getGoogleAccessToken(userId);
       const calendarId = await getCalendarId(userId);
       if (calendarId) await deleteEvent(token, calendarId, existing.calendarEventId);
     } catch (e) {
-      // Best effort: the row goes away anyway; a leftover event can be deleted by hand.
-      console.error("Falha ao remover evento do Google Calendar", e);
+      if (e instanceof ReauthRequiredError) reauth = true;
+      else {
+        // Best effort: the row goes away anyway; a leftover event can be deleted by hand.
+        console.error("Falha ao remover evento do Google Calendar", e);
+      }
     }
+    // Keep the row so the event can still be removed after signing in again.
+    if (reauth) redirect("/login?reauth=1");
   }
   await deleteMaintenanceRow(userId, id);
   revalidate();

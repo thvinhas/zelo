@@ -1,1 +1,1 @@
-export type FormState = { error?: string } | undefined;
+export type FormState = { error?: string; values?: Record<string, string> } | undefined;

@@ -50,6 +50,25 @@ export function maintenanceToValues(m: Maintenance): MaintenanceFormValues {
 const input = "w-full rounded-md border border-stone-300 bg-white px-3 py-2";
 const label = "block text-sm font-medium text-stone-700 mb-1";
 
+function valuesToInitial(v: Record<string, string>, fallback: MaintenanceFormValues): MaintenanceFormValues {
+  const num = (s: string | undefined, d: number) => (s !== undefined && s.trim() !== "" && !Number.isNaN(Number(s)) ? Number(s) : d);
+  const type = MAINTENANCE_TYPES.find((t) => t === v.type) ?? fallback.type;
+  const intervalUnit = INTERVAL_UNITS.find((u) => u === v.intervalUnit) ?? fallback.intervalUnit;
+  return {
+    name: v.name ?? "",
+    type,
+    intervalValue: num(v.intervalValue, fallback.intervalValue),
+    intervalUnit,
+    leadDays: num(v.leadDays, fallback.leadDays),
+    checklist: (v.checklist ?? "").split("\n"),
+    providerName: v.providerName ?? null,
+    providerPhone: v.providerPhone ?? null,
+    estimatedCost: v.estimatedCost ?? null,
+    notes: v.notes ?? null,
+    lastDoneAt: v.lastDoneAt ? v.lastDoneAt : null,
+  };
+}
+
 export function MaintenanceForm({
   action,
   initial,
@@ -60,13 +79,41 @@ export function MaintenanceForm({
   submitLabel: string;
 }) {
   const [state, formAction, pending] = useActionState(action, undefined);
+  // After a server-side validation error React resets the form; re-seed the fields from the submitted values.
+  const values = state?.values;
+  const defaults = values ? valuesToInitial(values, initial) : initial;
+  return (
+    <MaintenanceFields
+      key={values ? JSON.stringify(values) : "initial"}
+      formAction={formAction}
+      pending={pending}
+      error={state?.error}
+      initial={defaults}
+      submitLabel={submitLabel}
+    />
+  );
+}
+
+function MaintenanceFields({
+  formAction,
+  pending,
+  error,
+  initial,
+  submitLabel,
+}: {
+  formAction: (formData: FormData) => void;
+  pending: boolean;
+  error?: string;
+  initial: MaintenanceFormValues;
+  submitLabel: string;
+}) {
   const [knowsLastDone, setKnowsLastDone] = useState(initial.lastDoneAt != null);
 
   return (
     <form action={formAction} className="space-y-4">
       <div>
         <label className={label} htmlFor="name">Nome</label>
-        <input id="name" name="name" required defaultValue={initial.name} className={input} />
+        <input id="name" name="name" required maxLength={120} defaultValue={initial.name} className={input} />
       </div>
 
       <div className="grid grid-cols-2 gap-3">
@@ -122,11 +169,11 @@ export function MaintenanceForm({
       <div className="grid grid-cols-2 gap-3">
         <div>
           <label className={label} htmlFor="providerName">Fornecedor</label>
-          <input id="providerName" name="providerName" defaultValue={initial.providerName ?? ""} className={input} />
+          <input id="providerName" name="providerName" maxLength={500} defaultValue={initial.providerName ?? ""} className={input} />
         </div>
         <div>
           <label className={label} htmlFor="providerPhone">Telefone</label>
-          <input id="providerPhone" name="providerPhone" type="tel" defaultValue={initial.providerPhone ?? ""} className={input} />
+          <input id="providerPhone" name="providerPhone" type="tel" maxLength={500} defaultValue={initial.providerPhone ?? ""} className={input} />
         </div>
       </div>
 
@@ -137,10 +184,10 @@ export function MaintenanceForm({
 
       <div>
         <label className={label} htmlFor="notes">Observações</label>
-        <textarea id="notes" name="notes" rows={2} defaultValue={initial.notes ?? ""} className={input} />
+        <textarea id="notes" name="notes" rows={2} maxLength={500} defaultValue={initial.notes ?? ""} className={input} />
       </div>
 
-      {state?.error && <p className="rounded-md bg-red-50 p-3 text-sm text-red-700">{state.error}</p>}
+      {error && <p className="rounded-md bg-red-50 p-3 text-sm text-red-700">{error}</p>}
 
       <button disabled={pending} className="w-full rounded-md bg-emerald-600 px-4 py-2.5 font-medium text-white disabled:opacity-60">
         {pending ? "Salvando…" : submitLabel}

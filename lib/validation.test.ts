@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { doneFormSchema, maintenanceFormSchema, parseForm } from "./validation";
+import { doneFormSchema, formDataToValues, maintenanceFormSchema, parseForm } from "./validation";
 
 function fd(entries: Record<string, string>): FormData {
   const f = new FormData();
@@ -65,6 +65,26 @@ describe("maintenanceFormSchema", () => {
   it("rejects a malformed cost", () => {
     const r = parseForm(maintenanceFormSchema, fd({ ...valid, estimatedCost: "abc" }));
     expect(r).toEqual({ ok: false, error: "Valor inválido" });
+  });
+});
+
+describe("money upper bound", () => {
+  it("accepts the numeric(10,2) maximum", () => {
+    const r = parseForm(maintenanceFormSchema, fd({ ...valid, estimatedCost: "99999999,99" }));
+    expect(r.ok).toBe(true);
+  });
+
+  it("rejects values above numeric(10,2)", () => {
+    const r = parseForm(maintenanceFormSchema, fd({ ...valid, estimatedCost: "100000000" }));
+    expect(r).toEqual({ ok: false, error: "Valor inválido" });
+  });
+});
+
+describe("formDataToValues", () => {
+  it("keeps string entries and skips $ACTION keys and files", () => {
+    const f = fd({ name: "x", "$ACTION_ID_abc": "1", notes: "" });
+    f.set("file", new Blob(["a"]), "a.txt");
+    expect(formDataToValues(f)).toEqual({ name: "x", notes: "" });
   });
 });
 

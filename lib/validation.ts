@@ -15,7 +15,7 @@ const optionalMoney = z.preprocess((v) => {
   if (s === "") return null;
   if (s.includes(",")) s = s.replace(/\./g, "").replace(",", ".");
   return s;
-}, z.string().regex(/^\d+(\.\d{1,2})?$/, "Valor inválido").nullable());
+}, z.string().regex(/^\d{1,8}(\.\d{1,2})?$/, "Valor inválido").nullable());
 
 export const maintenanceFormSchema = z.object({
   name: z.string().trim().min(1, "Informe o nome").max(120, "Nome muito longo"),
@@ -57,4 +57,13 @@ export function parseForm<S extends z.ZodTypeAny>(
   const result = schema.safeParse(Object.fromEntries(formData));
   if (result.success) return { ok: true, data: result.data };
   return { ok: false, error: result.error.issues[0]?.message ?? "Dados inválidos" };
+}
+
+// Raw string fields of a submitted form, used to repopulate it after a server-side validation error.
+export function formDataToValues(formData: FormData): Record<string, string> {
+  const values: Record<string, string> = {};
+  for (const [k, v] of formData.entries()) {
+    if (typeof v === "string" && !k.startsWith("$ACTION")) values[k] = v;
+  }
+  return values;
 }
