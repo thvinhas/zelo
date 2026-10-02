@@ -1,0 +1,81 @@
+import { describe, expect, it } from "vitest";
+import { doneFormSchema, maintenanceFormSchema, parseForm } from "./validation";
+
+function fd(entries: Record<string, string>): FormData {
+  const f = new FormData();
+  for (const [k, v] of Object.entries(entries)) f.set(k, v);
+  return f;
+}
+
+const valid = {
+  name: "  Limpeza ar condicionado  ",
+  type: "limpeza",
+  intervalValue: "6",
+  intervalUnit: "meses",
+  leadDays: "14",
+  checklist: "Limpar filtros\n\n  Verificar dreno ",
+  providerName: "",
+  providerPhone: "(11) 99999-0000",
+  estimatedCost: "R$ 1.250,50",
+  notes: "",
+  lastDoneAt: "",
+};
+
+describe("maintenanceFormSchema", () => {
+  it("parses and normalizes a valid form", () => {
+    const r = parseForm(maintenanceFormSchema, fd(valid));
+    expect(r).toEqual({
+      ok: true,
+      data: {
+        name: "Limpeza ar condicionado",
+        type: "limpeza",
+        intervalValue: 6,
+        intervalUnit: "meses",
+        leadDays: 14,
+        checklist: ["Limpar filtros", "Verificar dreno"],
+        providerName: null,
+        providerPhone: "(11) 99999-0000",
+        estimatedCost: "1250.50",
+        notes: null,
+        lastDoneAt: null,
+      },
+    });
+  });
+
+  it("accepts a plain decimal cost", () => {
+    const r = parseForm(maintenanceFormSchema, fd({ ...valid, estimatedCost: "80" }));
+    expect(r.ok && r.data.estimatedCost).toBe("80");
+  });
+
+  it("keeps lastDoneAt when given", () => {
+    const r = parseForm(maintenanceFormSchema, fd({ ...valid, lastDoneAt: "2026-04-10" }));
+    expect(r.ok && r.data.lastDoneAt).toBe("2026-04-10");
+  });
+
+  it("rejects leadDays above 28", () => {
+    const r = parseForm(maintenanceFormSchema, fd({ ...valid, leadDays: "29" }));
+    expect(r).toEqual({ ok: false, error: "Aviso deve ser entre 1 e 28 dias antes" });
+  });
+
+  it("rejects an empty name", () => {
+    const r = parseForm(maintenanceFormSchema, fd({ ...valid, name: "   " }));
+    expect(r).toEqual({ ok: false, error: "Informe o nome" });
+  });
+
+  it("rejects a malformed cost", () => {
+    const r = parseForm(maintenanceFormSchema, fd({ ...valid, estimatedCost: "abc" }));
+    expect(r).toEqual({ ok: false, error: "Valor inválido" });
+  });
+});
+
+describe("doneFormSchema", () => {
+  it("requires a date", () => {
+    const r = parseForm(doneFormSchema, fd({ doneAt: "", cost: "", providerName: "", notes: "" }));
+    expect(r).toEqual({ ok: false, error: "Data inválida" });
+  });
+
+  it("parses a done form", () => {
+    const r = parseForm(doneFormSchema, fd({ doneAt: "2026-10-02", cost: "200,00", providerName: "João", notes: "" }));
+    expect(r).toEqual({ ok: true, data: { doneAt: "2026-10-02", cost: "200.00", providerName: "João", notes: null } });
+  });
+});
