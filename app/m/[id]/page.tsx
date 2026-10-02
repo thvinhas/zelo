@@ -47,8 +47,8 @@ export default async function DetailPage({ params }: { params: Promise<{ id: str
         <section>
           <h2 className="mb-2 font-medium">Checklist</h2>
           <ul className="list-inside list-disc space-y-1 text-stone-700">
-            {m.checklist.map((item) => (
-              <li key={item}>{item}</li>
+            {m.checklist.map((item, i) => (
+              <li key={`${i}-${item}`}>{item}</li>
             ))}
           </ul>
         </section>

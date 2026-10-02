@@ -35,6 +35,7 @@ describe("buildEventPayload", () => {
   it("builds an all-day event with email and popup reminders", () => {
     const p = buildEventPayload(m, "https://zelo.app");
     expect(p.summary).toBe("🔧 Limpeza ar condicionado");
+    expect(p.status).toBe("confirmed");
     expect(p.start).toEqual({ date: "2026-10-31" });
     expect(p.end).toEqual({ date: "2026-11-01" });
     expect(p.reminders).toEqual({

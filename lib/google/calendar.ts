@@ -14,6 +14,7 @@ export type EventSource = {
 };
 
 export type EventPayload = {
+  status: "confirmed";
   summary: string;
   description: string;
   start: { date: string };
@@ -46,6 +47,7 @@ export function buildEventPayload(m: EventSource, appUrl: string): EventPayload 
   sections.push(`Marcar como feito: ${appUrl}/m/${m.id}/feito`);
 
   return {
+    status: "confirmed",
     summary: `🔧 ${m.name}`,
     description: sections.join("\n\n"),
     start: { date: m.nextDueAt },

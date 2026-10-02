@@ -36,3 +36,9 @@ describe("emptySuggestion", () => {
     });
   });
 });
+
+describe("name cap", () => {
+  it("limits long input to 120 chars", () => {
+    expect(emptySuggestion("a".repeat(300)).name).toHaveLength(120);
+  });
+});

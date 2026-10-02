@@ -8,7 +8,7 @@ export const suggestionSchema = z.object({
   intervalUnit: z.enum(INTERVAL_UNITS),
   leadDays: z.number().int().min(1).max(MAX_LEAD_DAYS),
   checklist: z.array(z.string().trim().min(1).max(200)).max(15),
-  estimatedCost: z.number().nonnegative().nullable(),
+  estimatedCost: z.number().nonnegative().max(99_999_999).nullable(),
 });
 
 export type Suggestion = z.infer<typeof suggestionSchema>;

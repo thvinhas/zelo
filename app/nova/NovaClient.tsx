@@ -20,7 +20,13 @@ export function NovaClient() {
   function onSuggest(e: React.FormEvent) {
     e.preventDefault();
     if (!text.trim()) return;
-    startTransition(async () => setResult(await suggestAction(text)));
+    startTransition(async () => {
+      try {
+        setResult(await suggestAction(text));
+      } catch {
+        setResult({ suggestion: emptySuggestion(text), source: "vazio" });
+      }
+    });
   }
 
   return (

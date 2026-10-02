@@ -66,7 +66,7 @@ export function normalize(s: string): string {
 
 function toTitle(text: string): string {
   const t = text.trim();
-  return t.charAt(0).toUpperCase() + t.slice(1);
+  return (t.charAt(0).toUpperCase() + t.slice(1)).slice(0, 120);
 }
 
 export function matchCatalog(text: string): Suggestion | null {
