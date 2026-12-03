@@ -9,6 +9,7 @@ import {
   primaryKey,
   text,
   timestamp,
+  uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
 import type { AdapterAccountType } from "next-auth/adapters";
@@ -67,9 +68,22 @@ export const userSettings = pgTable("user_settings", {
   calendarId: text("calendar_id"),
 });
 
+// User-defined groups, e.g. "Carro" holding "Revisão", "Motor tax", "Seguro".
+export const categories = pgTable(
+  "categories",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (c) => [uniqueIndex("categories_user_name_idx").on(c.userId, sql`lower(${c.name})`)],
+);
+
 export const maintenances = pgTable("maintenances", {
   id: uuid("id").primaryKey().defaultRandom(),
   userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  categoryId: uuid("category_id").references(() => categories.id, { onDelete: "set null" }),
   name: text("name").notNull(),
   type: maintenanceType("type").notNull(),
   intervalValue: integer("interval_value").notNull(),
@@ -99,6 +113,7 @@ export const maintenanceLogs = pgTable("maintenance_logs", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+export type Category = typeof categories.$inferSelect;
 export type Maintenance = typeof maintenances.$inferSelect;
 export type NewMaintenance = typeof maintenances.$inferInsert;
 export type MaintenanceLog = typeof maintenanceLogs.$inferSelect;

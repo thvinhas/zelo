@@ -14,7 +14,12 @@ const aiAnswer = {
 describe("suggest", () => {
   it("uses the AI answer when valid", async () => {
     const r = await suggest("ar condicionado", vi.fn().mockResolvedValue(aiAnswer));
-    expect(r).toEqual({ suggestion: aiAnswer, source: "ia" });
+    expect(r).toEqual({ suggestion: { ...aiAnswer, category: null }, source: "ia" });
+  });
+
+  it("keeps the category suggested by the AI", async () => {
+    const r = await suggest("revisão do carro", vi.fn().mockResolvedValue({ ...aiAnswer, category: " Carro " }));
+    expect(r.suggestion.category).toBe("Carro");
   });
 
   it("clamps leadDays from the AI to 28", async () => {

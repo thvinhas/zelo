@@ -30,3 +30,11 @@ describe("askGemini", () => {
     await expect(askGemini("x", { apiKey: "k", model: "m", fetchImpl })).rejects.toThrow();
   });
 });
+
+describe("buildPrompt categories", () => {
+  it("lists the user's categories so the AI reuses them", async () => {
+    const { buildPrompt } = await import("./gemini");
+    expect(buildPrompt("revisão", ["Carro", "Casa"])).toContain('"Carro", "Casa"');
+    expect(buildPrompt("revisão")).not.toContain("categorias do usuário");
+  });
+});

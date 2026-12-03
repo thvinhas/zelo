@@ -8,6 +8,7 @@ import type { Suggestion } from "@/lib/suggest/schema";
 
 export type MaintenanceFormValues = {
   name: string;
+  category: string | null;
   type: MaintenanceType;
   intervalValue: number;
   intervalUnit: IntervalUnit;
@@ -31,9 +32,10 @@ export function suggestionToValues(s: Suggestion): MaintenanceFormValues {
   };
 }
 
-export function maintenanceToValues(m: Maintenance): MaintenanceFormValues {
+export function maintenanceToValues(m: Maintenance, categoryName: string | null): MaintenanceFormValues {
   return {
     name: m.name,
+    category: categoryName,
     type: m.type,
     intervalValue: m.intervalValue,
     intervalUnit: m.intervalUnit,
@@ -56,6 +58,7 @@ function valuesToInitial(v: Record<string, string>, fallback: MaintenanceFormVal
   const intervalUnit = INTERVAL_UNITS.find((u) => u === v.intervalUnit) ?? fallback.intervalUnit;
   return {
     name: v.name ?? "",
+    category: v.category ?? null,
     type,
     intervalValue: num(v.intervalValue, fallback.intervalValue),
     intervalUnit,
@@ -73,10 +76,12 @@ export function MaintenanceForm({
   action,
   initial,
   submitLabel,
+  categories,
 }: {
   action: (state: FormState, formData: FormData) => Promise<FormState>;
   initial: MaintenanceFormValues;
   submitLabel: string;
+  categories: string[];
 }) {
   const [state, formAction, pending] = useActionState(action, undefined);
   // After a server-side validation error React resets the form; re-seed the fields from the submitted values.
@@ -90,6 +95,7 @@ export function MaintenanceForm({
       error={state?.error}
       initial={defaults}
       submitLabel={submitLabel}
+      categories={categories}
     />
   );
 }
@@ -100,12 +106,14 @@ function MaintenanceFields({
   error,
   initial,
   submitLabel,
+  categories,
 }: {
   formAction: (formData: FormData) => void;
   pending: boolean;
   error?: string;
   initial: MaintenanceFormValues;
   submitLabel: string;
+  categories: string[];
 }) {
   const [knowsLastDone, setKnowsLastDone] = useState(initial.lastDoneAt != null);
 
@@ -114,6 +122,26 @@ function MaintenanceFields({
       <div>
         <label className={label} htmlFor="name">Nome</label>
         <input id="name" name="name" required maxLength={120} defaultValue={initial.name} className={input} />
+      </div>
+
+      <div>
+        <label className={label} htmlFor="category">Categoria</label>
+        <input
+          id="category"
+          name="category"
+          list="category-options"
+          maxLength={40}
+          defaultValue={initial.category ?? ""}
+          placeholder="ex.: Carro, Casa (deixe vazio para nenhuma)"
+          autoComplete="off"
+          className={input}
+        />
+        <datalist id="category-options">
+          {categories.map((c) => (
+            <option key={c} value={c} />
+          ))}
+        </datalist>
+        <p className="mt-1 text-xs text-stone-500">Escolha uma existente ou digite um nome novo para criar.</p>
       </div>
 
       <div className="grid grid-cols-2 gap-3">

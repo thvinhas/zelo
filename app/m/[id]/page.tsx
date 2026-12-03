@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { deleteMaintenanceAction, togglePauseAction } from "@/app/actions";
 import { ConfirmSubmit } from "@/components/ConfirmSubmit";
-import { getMaintenance, listLogs } from "@/lib/db/queries";
+import { getCategory, getMaintenance, listLogs } from "@/lib/db/queries";
 import { TYPE_LABELS } from "@/lib/domain";
 import { appTimeZone } from "@/lib/env";
 import { formatMoney, formatDateBR, intervalLabel, relativeDays, whatsappLink } from "@/lib/format";
@@ -14,14 +14,16 @@ export default async function DetailPage({ params }: { params: Promise<{ id: str
   const userId = await requireUserId();
   const m = await getMaintenance(userId, id);
   if (!m) notFound();
-  const logs = await listLogs(m.id);
+  const [logs, category] = await Promise.all([listLogs(m.id), m.categoryId ? getCategory(userId, m.categoryId) : null]);
   const total = logs.reduce((sum, l) => sum + (l.cost ? Number(l.cost) : 0), 0);
   const days = daysBetween(todayISO(appTimeZone()), m.nextDueAt);
 
   return (
     <div className="space-y-6">
       <div>
-        <Link href="/" className="text-sm text-stone-500">← Voltar</Link>
+        <Link href={category ? `/?c=${category.id}` : "/"} className="text-sm text-stone-500">
+          ← {category ? category.name : "Voltar"}
+        </Link>
         <h1 className="mt-2 text-xl font-semibold">{m.name}</h1>
         <p className="text-stone-500">
           {TYPE_LABELS[m.type]} · {intervalLabel(m.intervalValue, m.intervalUnit)} · aviso {m.leadDays} dia(s) antes

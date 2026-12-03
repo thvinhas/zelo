@@ -3,12 +3,16 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import {
+  deleteCategory,
   deleteMaintenanceRow,
+  findOrCreateCategory,
   getCalendarId,
   getMaintenance,
   insertLog,
   insertMaintenance,
+  listCategories,
   listMaintenances,
+  renameCategory,
   updateMaintenance,
 } from "@/lib/db/queries";
 import type { Maintenance } from "@/lib/db/schema";
@@ -36,14 +40,16 @@ async function syncOrReauth(userId: string, m: Maintenance): Promise<void> {
 
 function revalidate(id?: string) {
   revalidatePath("/");
+  revalidatePath("/categorias");
   if (id) revalidatePath(`/m/${id}`);
 }
 
 export async function suggestAction(text: string): Promise<SuggestResult> {
-  await requireUserId();
+  const userId = await requireUserId();
   const apiKey = process.env.GEMINI_API_KEY;
   const model = process.env.GEMINI_MODEL ?? "gemini-2.5-flash";
-  const ask = apiKey ? (t: string) => askGemini(t, { apiKey, model }) : null;
+  const categories = (await listCategories(userId)).map((c) => c.name);
+  const ask = apiKey ? (t: string) => askGemini(t, { apiKey, model, categories }) : null;
   return suggest(text.slice(0, 200), ask);
 }
 
@@ -51,7 +57,8 @@ export async function createMaintenanceAction(_prev: FormState, formData: FormDa
   const userId = await requireUserId();
   const parsed = parseForm(maintenanceFormSchema, formData);
   if (!parsed.ok) return { error: parsed.error, values: formDataToValues(formData) };
-  const d = parsed.data;
+  const { category, ...d } = parsed.data;
+  const categoryId = await findOrCreateCategory(userId, category);
 
   const nextDueAt = computeNextDue({
     lastDoneAt: d.lastDoneAt,
@@ -60,7 +67,7 @@ export async function createMaintenanceAction(_prev: FormState, formData: FormDa
     leadDays: d.leadDays,
     today: todayISO(appTimeZone()),
   });
-  const row = await insertMaintenance({ ...d, userId, nextDueAt, syncStatus: "pendente" });
+  const row = await insertMaintenance({ ...d, categoryId, userId, nextDueAt, syncStatus: "pendente" });
   await syncOrReauth(userId, row);
   revalidate();
   redirect(`/m/${row.id}`);
@@ -72,10 +79,11 @@ export async function updateMaintenanceAction(id: string, _prev: FormState, form
   if (!existing) return { error: "Manutenção não encontrada" };
   const parsed = parseForm(maintenanceFormSchema, formData);
   if (!parsed.ok) return { error: parsed.error, values: formDataToValues(formData) };
-  const d = parsed.data;
+  const { category, ...d } = parsed.data;
+  const categoryId = await findOrCreateCategory(userId, category);
 
   const nextDueAt = d.lastDoneAt ? addInterval(d.lastDoneAt, d.intervalValue, d.intervalUnit) : existing.nextDueAt;
-  const row = await updateMaintenance(userId, id, { ...d, nextDueAt, syncStatus: "pendente" });
+  const row = await updateMaintenance(userId, id, { ...d, categoryId, nextDueAt, syncStatus: "pendente" });
   if (row) await syncOrReauth(userId, row);
   revalidate(id);
   redirect(`/m/${id}`);
@@ -141,5 +149,21 @@ export async function resyncAction(): Promise<void> {
   const userId = await requireUserId();
   const pending = (await listMaintenances(userId)).filter((m) => m.syncStatus === "pendente");
   for (const m of pending) await syncOrReauth(userId, m);
+  revalidate();
+}
+
+export async function renameCategoryAction(id: string, _prev: FormState, formData: FormData): Promise<FormState> {
+  const userId = await requireUserId();
+  const name = String(formData.get("name") ?? "");
+  const result = await renameCategory(userId, id, name);
+  if (result === "invalid") return { error: "Informe um nome (máx. 40 caracteres)", values: { name } };
+  if (result === "duplicate") return { error: "Já existe uma categoria com esse nome", values: { name } };
+  revalidate();
+  return undefined;
+}
+
+export async function deleteCategoryAction(id: string): Promise<void> {
+  const userId = await requireUserId();
+  await deleteCategory(userId, id);
   revalidate();
 }

@@ -28,6 +28,7 @@ describe("maintenanceFormSchema", () => {
       ok: true,
       data: {
         name: "Limpeza ar condicionado",
+        category: null,
         type: "limpeza",
         intervalValue: 6,
         intervalUnit: "meses",
@@ -40,6 +41,12 @@ describe("maintenanceFormSchema", () => {
         lastDoneAt: null,
       },
     });
+  });
+
+  it("trims the category and caps its length", () => {
+    const r = parseForm(maintenanceFormSchema, fd({ ...valid, category: "  Carro   do  Thiago " }));
+    expect(r.ok && r.data.category).toBe("Carro do Thiago");
+    expect(parseForm(maintenanceFormSchema, fd({ ...valid, category: "x".repeat(41) })).ok).toBe(false);
   });
 
   it("accepts a plain decimal cost", () => {

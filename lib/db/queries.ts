@@ -1,10 +1,12 @@
-import { and, asc, desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq, isNull, sql } from "drizzle-orm";
 import { db } from "./index";
 import {
   accounts,
+  categories,
   maintenanceLogs,
   maintenances,
   userSettings,
+  type Category,
   type Maintenance,
   type MaintenanceLog,
   type NewMaintenance,
@@ -95,4 +97,67 @@ export async function updateGoogleTokens(
       ...(t.scope ? { scope: t.scope } : {}),
     })
     .where(and(eq(accounts.provider, "google"), eq(accounts.providerAccountId, providerAccountId)));
+}
+
+// Categories
+
+export const CATEGORY_MAX_LEN = 40;
+
+export function cleanCategoryName(name: string | null | undefined): string | null {
+  const n = (name ?? "").replace(/\s+/g, " ").trim().slice(0, CATEGORY_MAX_LEN);
+  return n === "" ? null : n;
+}
+
+export async function listCategories(userId: string): Promise<Category[]> {
+  return db.select().from(categories).where(eq(categories.userId, userId)).orderBy(asc(sql`lower(${categories.name})`));
+}
+
+export async function getCategory(userId: string, id: string): Promise<Category | null> {
+  if (!UUID_RE.test(id)) return null;
+  const [row] = await db
+    .select()
+    .from(categories)
+    .where(and(eq(categories.id, id), eq(categories.userId, userId)))
+    .limit(1);
+  return row ?? null;
+}
+
+/** Returns the id of the user's category with this name (case-insensitive), creating it if needed. */
+export async function findOrCreateCategory(userId: string, rawName: string | null | undefined): Promise<string | null> {
+  const name = cleanCategoryName(rawName);
+  if (!name) return null;
+  const match = and(eq(categories.userId, userId), sql`lower(${categories.name}) = lower(${name})`);
+  const [existing] = await db.select({ id: categories.id }).from(categories).where(match).limit(1);
+  if (existing) return existing.id;
+  const [created] = await db.insert(categories).values({ userId, name }).onConflictDoNothing().returning({ id: categories.id });
+  if (created) return created.id;
+  const [raced] = await db.select({ id: categories.id }).from(categories).where(match).limit(1);
+  return raced?.id ?? null;
+}
+
+export async function renameCategory(userId: string, id: string, rawName: string): Promise<"ok" | "invalid" | "duplicate"> {
+  const name = cleanCategoryName(rawName);
+  if (!name || !UUID_RE.test(id)) return "invalid";
+  const [clash] = await db
+    .select({ id: categories.id })
+    .from(categories)
+    .where(and(eq(categories.userId, userId), sql`lower(${categories.name}) = lower(${name})`))
+    .limit(1);
+  if (clash && clash.id !== id) return "duplicate";
+  await db.update(categories).set({ name }).where(and(eq(categories.id, id), eq(categories.userId, userId)));
+  return "ok";
+}
+
+/** Deletes the category; its maintenances stay, without a category. */
+export async function deleteCategory(userId: string, id: string): Promise<void> {
+  if (!UUID_RE.test(id)) return;
+  await db.delete(categories).where(and(eq(categories.id, id), eq(categories.userId, userId)));
+}
+
+export async function countUncategorized(userId: string): Promise<number> {
+  const [row] = await db
+    .select({ n: sql<number>`count(*)::int` })
+    .from(maintenances)
+    .where(and(eq(maintenances.userId, userId), isNull(maintenances.categoryId)));
+  return row?.n ?? 0;
 }

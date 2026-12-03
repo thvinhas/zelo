@@ -7,6 +7,7 @@ function maint(over: Partial<Maintenance> = {}): Maintenance {
   return {
     id: "m1",
     userId: "u1",
+    categoryId: null,
     name: "Filtro",
     type: "renovacao",
     intervalValue: 6,

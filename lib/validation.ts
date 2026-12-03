@@ -21,6 +21,10 @@ const optionalMoney = z.preprocess((v) => {
 
 export const maintenanceFormSchema = z.object({
   name: z.string().trim().min(1, "Informe o nome").max(120, "Nome muito longo"),
+  category: z.preprocess(
+    (v) => (typeof v === "string" && v.trim() !== "" ? v.replace(/\s+/g, " ").trim() : null),
+    z.string().max(40, "Categoria muito longa (máx. 40)").nullable(),
+  ),
   type: z.enum(MAINTENANCE_TYPES, "Tipo inválido"),
   intervalValue: z.coerce.number().int().min(1, "Frequência inválida").max(365, "Frequência inválida"),
   intervalUnit: z.enum(INTERVAL_UNITS, "Unidade inválida"),

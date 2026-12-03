@@ -18,6 +18,11 @@ describe("matchCatalog", () => {
     expect(s).toMatchObject({ type: "limpeza", intervalValue: 6, intervalUnit: "meses" });
     expect(s?.checklist.length).toBeGreaterThan(0);
   });
+  it("suggests a category", () => {
+    expect(matchCatalog("revisão do carro")?.category).toBe("Carro");
+    expect(matchCatalog("motor tax do Honda")?.category).toBe("Carro");
+    expect(matchCatalog("boiler")?.category).toBe("Casa");
+  });
   it("returns null with no match", () => {
     expect(matchCatalog("xyz qualquer")).toBeNull();
   });
@@ -33,6 +38,7 @@ describe("emptySuggestion", () => {
       leadDays: 7,
       checklist: [],
       estimatedCost: null,
+      category: null,
     });
   });
 });

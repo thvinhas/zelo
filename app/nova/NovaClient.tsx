@@ -12,7 +12,7 @@ const SOURCE_NOTE: Record<SuggestResult["source"], string> = {
   vazio: "Sem sugestão para isso. Preencha os campos.",
 };
 
-export function NovaClient() {
+export function NovaClient({ categories }: { categories: string[] }) {
   const [text, setText] = useState("");
   const [result, setResult] = useState<SuggestResult | null>(null);
   const [loading, startTransition] = useTransition();
@@ -65,6 +65,7 @@ export function NovaClient() {
             action={createMaintenanceAction}
             initial={suggestionToValues(result.suggestion)}
             submitLabel="Salvar e agendar"
+            categories={categories}
           />
         </div>
       )}

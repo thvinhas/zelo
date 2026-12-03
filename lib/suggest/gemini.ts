@@ -1,6 +1,6 @@
 import { MAX_LEAD_DAYS } from "@/lib/domain";
 
-export function buildPrompt(text: string): string {
+export function buildPrompt(text: string, categories: string[] = []): string {
   return `Você ajuda a planejar manutenções de casa, carro e bens pessoais na Irlanda.
 O usuário escreveu: "${text}"
 
@@ -12,13 +12,18 @@ Responda APENAS com um objeto JSON com estes campos:
 - "leadDays": dias de antecedência do aviso, inteiro entre 1 e ${MAX_LEAD_DAYS} (mais tempo se precisa agendar profissional)
 - "checklist": lista de 2 a 6 passos curtos em português
 - "estimatedCost": custo típico na Irlanda em euros (número) ou null se não souber
+- "category": grupo amplo e curto ao qual a manutenção pertence (ex.: "Carro", "Casa", "Jardim", "Saúde", "Documentos", "Seguros"), máx. 40 caracteres${
+    categories.length
+      ? `. Se uma destas categorias do usuário servir, use exatamente o nome dela: ${categories.map((c) => JSON.stringify(c)).join(", ")}`
+      : ""
+  }
 
 Use frequências recomendadas por fabricantes ou por normas e exigências irlandesas/europeias quando existirem (ex.: NCT, revisão anual de boiler a gás por instalador RGII).`;
 }
 
 export async function askGemini(
   text: string,
-  opts: { apiKey: string; model: string; fetchImpl?: typeof fetch },
+  opts: { apiKey: string; model: string; categories?: string[]; fetchImpl?: typeof fetch },
 ): Promise<unknown> {
   const fetchImpl = opts.fetchImpl ?? fetch;
   const res = await fetchImpl(
@@ -27,7 +32,7 @@ export async function askGemini(
       method: "POST",
       headers: { "content-type": "application/json", "x-goog-api-key": opts.apiKey },
       body: JSON.stringify({
-        contents: [{ parts: [{ text: buildPrompt(text) }] }],
+        contents: [{ parts: [{ text: buildPrompt(text, opts.categories) }] }],
         generationConfig: { responseMimeType: "application/json", temperature: 0.2 },
       }),
       signal: AbortSignal.timeout(15_000),

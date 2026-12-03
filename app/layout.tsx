@@ -17,6 +17,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             </Link>
             {session && (
               <nav className="flex items-center gap-4 text-sm">
+                <Link href="/categorias" className="text-stone-600 hover:text-stone-900">
+                  Categorias
+                </Link>
                 <Link href="/nova" className="rounded-md bg-emerald-600 px-3 py-1.5 font-medium text-white">
                   + Nova
                 </Link>
@@ -33,6 +36,11 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           </div>
         </header>
         <main className="mx-auto max-w-2xl px-4 py-6">{children}</main>
+        <footer className="mx-auto max-w-2xl px-4 pb-8 text-center text-xs text-stone-400">
+          <Link href="/privacidade" className="hover:text-stone-600">
+            Privacidade
+          </Link>
+        </footer>
       </body>
     </html>
   );

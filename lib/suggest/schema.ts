@@ -9,6 +9,13 @@ export const suggestionSchema = z.object({
   leadDays: z.number().int().min(1).max(MAX_LEAD_DAYS),
   checklist: z.array(z.string().trim().min(1).max(200)).max(15),
   estimatedCost: z.number().nonnegative().max(99_999_999).nullable(),
+  // Broad group such as "Carro" or "Casa". Optional so older/odd AI answers still parse.
+  category: z
+    .string()
+    .trim()
+    .max(40)
+    .nullish()
+    .transform((v) => (v ? v : null)),
 });
 
 export type Suggestion = z.infer<typeof suggestionSchema>;
