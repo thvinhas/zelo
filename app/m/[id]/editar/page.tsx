@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { updateMaintenanceAction } from "@/app/actions";
-import { MaintenanceForm, maintenanceToValues } from "@/components/MaintenanceForm";
+import { MaintenanceForm } from "@/components/MaintenanceForm";
+import { maintenanceToValues } from "@/lib/form-values";
 import { getMaintenance, listCategories } from "@/lib/db/queries";
 import { requireUserId } from "@/lib/session";
 

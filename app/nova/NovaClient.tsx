@@ -2,7 +2,8 @@
 
 import { useState, useTransition } from "react";
 import { createMaintenanceAction, suggestAction } from "@/app/actions";
-import { MaintenanceForm, suggestionToValues } from "@/components/MaintenanceForm";
+import { MaintenanceForm } from "@/components/MaintenanceForm";
+import { suggestionToValues } from "@/lib/form-values";
 import type { SuggestResult } from "@/lib/suggest";
 import { emptySuggestion } from "@/lib/suggest/catalog";
 

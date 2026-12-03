@@ -1,53 +1,9 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import type { Maintenance } from "@/lib/db/schema";
-import { INTERVAL_UNITS, MAINTENANCE_TYPES, MAX_LEAD_DAYS, TYPE_LABELS, type IntervalUnit, type MaintenanceType } from "@/lib/domain";
+import { INTERVAL_UNITS, MAINTENANCE_TYPES, MAX_LEAD_DAYS, TYPE_LABELS } from "@/lib/domain";
 import type { FormState } from "@/lib/form-state";
-import type { Suggestion } from "@/lib/suggest/schema";
-
-export type MaintenanceFormValues = {
-  name: string;
-  category: string | null;
-  type: MaintenanceType;
-  intervalValue: number;
-  intervalUnit: IntervalUnit;
-  leadDays: number;
-  checklist: string[];
-  providerName: string | null;
-  providerPhone: string | null;
-  estimatedCost: string | null;
-  notes: string | null;
-  lastDoneAt: string | null;
-};
-
-export function suggestionToValues(s: Suggestion): MaintenanceFormValues {
-  return {
-    ...s,
-    estimatedCost: s.estimatedCost == null ? null : String(s.estimatedCost),
-    providerName: null,
-    providerPhone: null,
-    notes: null,
-    lastDoneAt: null,
-  };
-}
-
-export function maintenanceToValues(m: Maintenance, categoryName: string | null): MaintenanceFormValues {
-  return {
-    name: m.name,
-    category: categoryName,
-    type: m.type,
-    intervalValue: m.intervalValue,
-    intervalUnit: m.intervalUnit,
-    leadDays: m.leadDays,
-    checklist: m.checklist,
-    providerName: m.providerName,
-    providerPhone: m.providerPhone,
-    estimatedCost: m.estimatedCost,
-    notes: m.notes,
-    lastDoneAt: m.lastDoneAt,
-  };
-}
+import type { MaintenanceFormValues } from "@/lib/form-values";
 
 const input = "w-full rounded-md border border-stone-300 bg-white px-3 py-2";
 const label = "block text-sm font-medium text-stone-700 mb-1";
