@@ -16,7 +16,7 @@ const valid = {
   checklist: "Limpar filtros\n\n  Verificar dreno ",
   providerName: "",
   providerPhone: "(11) 99999-0000",
-  estimatedCost: "R$ 1.250,50",
+  estimatedCost: "€ 1.250,50",
   notes: "",
   lastDoneAt: "",
 };
@@ -45,6 +45,10 @@ describe("maintenanceFormSchema", () => {
   it("accepts a plain decimal cost", () => {
     const r = parseForm(maintenanceFormSchema, fd({ ...valid, estimatedCost: "80" }));
     expect(r.ok && r.data.estimatedCost).toBe("80");
+    for (const [input, out] of [["€1,250.50", "1250.50"], ["150.5", "150.5"], ["1,250", "1250"], ["99,9", "99.9"]]) {
+      const r2 = parseForm(maintenanceFormSchema, fd({ ...valid, estimatedCost: input }));
+      expect(r2.ok && r2.data.estimatedCost).toBe(out);
+    }
   });
 
   it("keeps lastDoneAt when given", () => {

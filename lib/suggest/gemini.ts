@@ -1,7 +1,7 @@
 import { MAX_LEAD_DAYS } from "@/lib/domain";
 
 export function buildPrompt(text: string): string {
-  return `Você ajuda a planejar manutenções de casa, carro e bens pessoais no Brasil.
+  return `Você ajuda a planejar manutenções de casa, carro e bens pessoais na Irlanda.
 O usuário escreveu: "${text}"
 
 Responda APENAS com um objeto JSON com estes campos:
@@ -11,9 +11,9 @@ Responda APENAS com um objeto JSON com estes campos:
 - "intervalUnit": um de "dias", "meses", "anos"
 - "leadDays": dias de antecedência do aviso, inteiro entre 1 e ${MAX_LEAD_DAYS} (mais tempo se precisa agendar profissional)
 - "checklist": lista de 2 a 6 passos curtos em português
-- "estimatedCost": custo típico em reais (número) ou null se não souber
+- "estimatedCost": custo típico na Irlanda em euros (número) ou null se não souber
 
-Use frequências recomendadas por fabricantes ou normas brasileiras quando existirem.`;
+Use frequências recomendadas por fabricantes ou por normas e exigências irlandesas/europeias quando existirem (ex.: NCT, revisão anual de boiler a gás por instalador RGII).`;
 }
 
 export async function askGemini(

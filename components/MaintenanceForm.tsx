@@ -178,7 +178,7 @@ function MaintenanceFields({
       </div>
 
       <div>
-        <label className={label} htmlFor="estimatedCost">Custo estimado (R$)</label>
+        <label className={label} htmlFor="estimatedCost">Custo estimado (€)</label>
         <input id="estimatedCost" name="estimatedCost" inputMode="decimal" defaultValue={initial.estimatedCost ?? ""} className={input} />
       </div>
 

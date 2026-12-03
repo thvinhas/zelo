@@ -26,7 +26,7 @@ export function DoneForm({
         <input id="doneAt" name="doneAt" type="date" required max={today} defaultValue={v?.doneAt ?? today} className={input} />
       </div>
       <div>
-        <label className={label} htmlFor="cost">Custo (R$)</label>
+        <label className={label} htmlFor="cost">Custo (€)</label>
         <input id="cost" name="cost" inputMode="decimal" defaultValue={v?.cost ?? defaultCost ?? ""} className={input} />
       </div>
       <div>

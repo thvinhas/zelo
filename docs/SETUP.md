@@ -19,7 +19,7 @@ Tudo grátis. Faça na ordem.
 2. Copiar → `GEMINI_API_KEY`. Confirmar no AI Studio qual modelo Flash está no free tier e pôr em `GEMINI_MODEL`.
 
 ## 3. Neon (banco)
-1. https://neon.tech → criar projeto "zelo" (região São Paulo se houver).
+1. https://neon.tech → criar projeto "zelo" (região AWS Europe West 2 — London, a mais perto do Vercel em Dublin).
 2. Copiar connection string → `DATABASE_URL`.
 
 ## 4. Local

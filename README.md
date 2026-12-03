@@ -1,6 +1,6 @@
 # Zelo
 
-Sistema pessoal de manutenção: descreva o que precisa de manutenção, a IA sugere a frequência e o checklist, e o Zelo agenda no seu Google Agenda com aviso por e-mail.
+Sistema pessoal de manutenção: descreva o que precisa de manutenção, a IA sugere a frequência e o checklist, e o Zelo agenda no seu Google Agenda com aviso por e-mail. Configurado para a Irlanda (euro, fuso Europe/Dublin, telefones +353).
 
 - Setup: [docs/SETUP.md](docs/SETUP.md)
 - Design: [docs/superpowers/specs/2026-10-02-zelo-design.md](docs/superpowers/specs/2026-10-02-zelo-design.md)

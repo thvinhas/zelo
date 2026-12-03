@@ -5,7 +5,7 @@ import { ConfirmSubmit } from "@/components/ConfirmSubmit";
 import { getMaintenance, listLogs } from "@/lib/db/queries";
 import { TYPE_LABELS } from "@/lib/domain";
 import { appTimeZone } from "@/lib/env";
-import { formatBRL, formatDateBR, intervalLabel, relativeDays, whatsappLink } from "@/lib/format";
+import { formatMoney, formatDateBR, intervalLabel, relativeDays, whatsappLink } from "@/lib/format";
 import { daysBetween, todayISO } from "@/lib/schedule";
 import { requireUserId } from "@/lib/session";
 
@@ -65,13 +65,13 @@ export default async function DetailPage({ params }: { params: Promise<{ id: str
               </a>
             </p>
           )}
-          {m.estimatedCost && <p>Custo estimado: {formatBRL(m.estimatedCost)}</p>}
+          {m.estimatedCost && <p>Custo estimado: {formatMoney(m.estimatedCost)}</p>}
           {m.notes && <p>Obs: {m.notes}</p>}
         </section>
       )}
 
       <section>
-        <h2 className="mb-2 font-medium">Histórico {logs.length > 0 && <span className="text-stone-500">· total {formatBRL(total)}</span>}</h2>
+        <h2 className="mb-2 font-medium">Histórico {logs.length > 0 && <span className="text-stone-500">· total {formatMoney(total)}</span>}</h2>
         {logs.length === 0 ? (
           <p className="text-sm text-stone-500">Nenhum registro ainda.</p>
         ) : (
@@ -83,7 +83,7 @@ export default async function DetailPage({ params }: { params: Promise<{ id: str
                   {l.providerName && ` · ${l.providerName}`}
                   {l.notes && <span className="block text-stone-500">{l.notes}</span>}
                 </span>
-                <span className="shrink-0">{formatBRL(l.cost)}</span>
+                <span className="shrink-0">{formatMoney(l.cost)}</span>
               </li>
             ))}
           </ul>

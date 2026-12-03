@@ -8,12 +8,14 @@ const optionalText = z.preprocess(
   z.string().max(500).nullable(),
 );
 
-// Accepts "80", "150,50", "R$ 1.250,50" → "1250.50"
+// Accepts "80", "150,50", "150.50", "€1,250.50", "€ 1.250,50" → "1250.50"
+// The last "," or "." followed by 1–2 digits is the decimal separator; the others are thousands separators.
 const optionalMoney = z.preprocess((v) => {
   if (typeof v !== "string") return null;
-  let s = v.replace(/R\$|\s/g, "");
+  let s = v.replace(/€|EUR|R\$|\s/gi, "");
   if (s === "") return null;
-  if (s.includes(",")) s = s.replace(/\./g, "").replace(",", ".");
+  const m = s.match(/^(.*)[.,](\d{1,2})$/);
+  s = m ? `${m[1].replace(/[.,]/g, "")}.${m[2]}` : s.replace(/[.,]/g, "");
   return s;
 }, z.string().regex(/^\d{1,8}(\.\d{1,2})?$/, "Valor inválido").nullable());
 

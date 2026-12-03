@@ -5,9 +5,9 @@ export function formatDateBR(iso: string): string {
   return `${d}/${m}/${y}`;
 }
 
-export function formatBRL(v: string | number | null | undefined): string {
+export function formatMoney(v: string | number | null | undefined): string {
   if (v == null || v === "") return "—";
-  return new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(Number(v));
+  return new Intl.NumberFormat("pt-BR", { style: "currency", currency: "EUR" }).format(Number(v));
 }
 
 export function relativeDays(n: number): string {
@@ -23,7 +23,12 @@ export function intervalLabel(value: number, unit: IntervalUnit): string {
   return value === 1 ? SINGULAR[unit] : `a cada ${value} ${unit}`;
 }
 
+// Irish numbers by default: "087 123 4567" → 353871234567. Numbers with "+" or "00" keep their country code.
 export function whatsappLink(phone: string): string {
-  const digits = phone.replace(/\D/g, "");
-  return `https://wa.me/${digits.length <= 11 ? `55${digits}` : digits}`;
+  const raw = phone.trim();
+  let digits = raw.replace(/\D/g, "");
+  if (raw.startsWith("+")) return `https://wa.me/${digits}`;
+  if (digits.startsWith("00")) return `https://wa.me/${digits.slice(2)}`;
+  if (digits.startsWith("0")) digits = digits.slice(1);
+  return `https://wa.me/${digits.startsWith("353") ? digits : `353${digits}`}`;
 }
