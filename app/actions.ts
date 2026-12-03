@@ -12,6 +12,7 @@ import {
   insertMaintenance,
   listCategories,
   listMaintenances,
+  listMaintenancesInCategory,
   renameCategory,
   updateMaintenance,
 } from "@/lib/db/queries";
@@ -21,7 +22,8 @@ import type { FormState } from "@/lib/form-state";
 import { deleteEvent } from "@/lib/google/calendar";
 import { ReauthRequiredError } from "@/lib/google/oauth";
 import { getGoogleAccessToken } from "@/lib/google/token";
-import { planNextDue, todayISO, toWeekend } from "@/lib/schedule";
+import { getKit, planKit } from "@/lib/kits";
+import { planNextDue, POSTPONE_OPTIONS, postponeDue, todayISO, toWeekend, type PostponeOption } from "@/lib/schedule";
 import { requireUserId } from "@/lib/session";
 import { suggest, type SuggestResult } from "@/lib/suggest";
 import { askGemini } from "@/lib/suggest/gemini";
@@ -81,6 +83,7 @@ export async function updateMaintenanceAction(id: string, _prev: FormState, form
     d.scheduleMode !== existing.scheduleMode ||
     d.anchorDate !== existing.anchorDate ||
     d.weekendOnly !== existing.weekendOnly ||
+    d.weekendDay !== existing.weekendDay ||
     d.intervalValue !== existing.intervalValue ||
     d.intervalUnit !== existing.intervalUnit;
   // Keep the current due date unless the rule or the last-done date changed.
@@ -92,7 +95,7 @@ export async function updateMaintenanceAction(id: string, _prev: FormState, form
       : d.lastDoneAt
         ? planNextDue(d, { lastDoneAt: d.lastDoneAt, today })
         : d.weekendOnly
-          ? toWeekend(existing.nextDueAt)
+          ? toWeekend(existing.nextDueAt, d.weekendDay)
           : existing.nextDueAt;
   const lastDoneAt = d.scheduleMode === "data_fixa" ? existing.lastDoneAt : d.lastDoneAt;
   const row = await updateMaintenance(userId, id, { ...d, lastDoneAt, categoryId, nextDueAt, syncStatus: "pendente" });
@@ -124,6 +127,20 @@ export async function markDoneAction(id: string, _prev: FormState, formData: For
   if (row) await syncOrReauth(userId, row);
   revalidate(id);
   redirect(`/m/${id}`);
+}
+
+export async function postponeAction(id: string, formData: FormData): Promise<void> {
+  const userId = await requireUserId();
+  const existing = await getMaintenance(userId, id);
+  if (!existing || !existing.active) return;
+  const raw = String(formData.get("by") ?? "");
+  if (!(raw in POSTPONE_OPTIONS)) return;
+  const row = await updateMaintenance(userId, id, {
+    nextDueAt: postponeDue(existing, raw as PostponeOption),
+    syncStatus: "pendente",
+  });
+  if (row) await syncOrReauth(userId, row);
+  revalidate(id);
 }
 
 export async function togglePauseAction(id: string): Promise<void> {
@@ -174,12 +191,59 @@ export async function renameCategoryAction(id: string, _prev: FormState, formDat
   const result = await renameCategory(userId, id, name);
   if (result === "invalid") return { error: "Informe um nome (máx. 40 caracteres)", values: { name } };
   if (result === "duplicate") return { error: "Já existe uma categoria com esse nome", values: { name } };
+  // Event titles carry the category name.
+  for (const m of await listMaintenancesInCategory(userId, id)) await syncOrReauth(userId, m);
   revalidate();
   return undefined;
 }
 
 export async function deleteCategoryAction(id: string): Promise<void> {
   const userId = await requireUserId();
+  const affected = await listMaintenancesInCategory(userId, id);
   await deleteCategory(userId, id);
+  for (const m of affected) await syncOrReauth(userId, { ...m, categoryId: null });
   revalidate();
+}
+
+export async function createKitAction(slug: string, _prev: FormState, formData: FormData): Promise<FormState> {
+  const userId = await requireUserId();
+  const kit = getKit(slug);
+  if (!kit) return { error: "Kit não encontrado" };
+  const selections = kit.items
+    .filter((i) => formData.get(`sel_${i.key}`) === "on")
+    .map((i) => ({ key: i.key, date: String(formData.get(`date_${i.key}`) ?? "") || null }));
+  const plan = planKit(kit, selections);
+  if (!plan.ok) return { error: plan.error, values: formDataToValues(formData) };
+
+  const categoryId = await findOrCreateCategory(userId, String(formData.get("category") ?? "") || kit.defaultCategory);
+  const today = todayISO(appTimeZone());
+  const created: Maintenance[] = [];
+  for (const item of plan.items) {
+    const rule = {
+      scheduleMode: item.scheduleMode,
+      anchorDate: item.anchorDate,
+      weekendOnly: item.weekendOnly ?? false,
+      weekendDay: item.weekendDay ?? ("qualquer" as const),
+      intervalValue: item.intervalValue,
+      intervalUnit: item.intervalUnit,
+      leadDays: item.leadDays,
+    };
+    created.push(
+      await insertMaintenance({
+        ...rule,
+        userId,
+        categoryId,
+        name: item.name,
+        type: item.type,
+        checklist: item.checklist,
+        estimatedCost: item.estimatedCost == null ? null : String(item.estimatedCost),
+        lastDoneAt: item.lastDoneAt,
+        nextDueAt: planNextDue(rule, { lastDoneAt: item.lastDoneAt, today }),
+        syncStatus: "pendente",
+      }),
+    );
+  }
+  for (const m of created) await syncOrReauth(userId, m);
+  revalidate();
+  redirect(categoryId ? `/?c=${categoryId}` : "/");
 }

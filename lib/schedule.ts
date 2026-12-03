@@ -70,9 +70,17 @@ export function weekday(dateISO: string): number {
   return new Date(Date.UTC(y, m - 1, d)).getUTCDay();
 }
 
-/** Saturday and Sunday stay; Monday–Friday move to the following Saturday. */
-export function toWeekend(dateISO: string): string {
+export const WEEKEND_DAYS = ["qualquer", "sabado", "domingo"] as const;
+export type WeekendDay = (typeof WEEKEND_DAYS)[number];
+
+/**
+ * - qualquer: Saturday and Sunday stay; Monday–Friday move to the following Saturday.
+ * - sabado / domingo: moves to that day (the same day if it already is).
+ */
+export function toWeekend(dateISO: string, pref: WeekendDay = "qualquer"): string {
   const wd = weekday(dateISO);
+  if (pref === "domingo") return addInterval(dateISO, (7 - wd) % 7, "dias");
+  if (pref === "sabado") return addInterval(dateISO, (6 - wd + 7) % 7, "dias");
   if (wd === 0 || wd === 6) return dateISO;
   return addInterval(dateISO, 6 - wd, "dias");
 }
@@ -102,6 +110,7 @@ export type ScheduleRule = {
   scheduleMode: ScheduleMode;
   anchorDate: string | null;
   weekendOnly: boolean;
+  weekendDay: WeekendDay;
   intervalValue: number;
   intervalUnit: IntervalUnit;
   leadDays: number;
@@ -149,5 +158,23 @@ export function planNextDue(
   } else {
     due = computeNextDue({ ...rule, lastDoneAt: ctx.lastDoneAt, today: ctx.today });
   }
-  return rule.weekendOnly ? toWeekend(due) : due;
+  return rule.weekendOnly ? toWeekend(due, rule.weekendDay) : due;
+}
+
+export const POSTPONE_OPTIONS = {
+  "3d": { value: 3, unit: "dias", label: "3 dias" },
+  "1s": { value: 7, unit: "dias", label: "1 semana" },
+  "2s": { value: 14, unit: "dias", label: "2 semanas" },
+  "1m": { value: 1, unit: "meses", label: "1 mês" },
+} as const satisfies Record<string, { value: number; unit: IntervalUnit; label: string }>;
+export type PostponeOption = keyof typeof POSTPONE_OPTIONS;
+
+/** Pushes the due date forward without marking it done; keeps the weekend rule. */
+export function postponeDue(
+  m: { nextDueAt: string; weekendOnly: boolean; weekendDay: WeekendDay },
+  option: PostponeOption,
+): string {
+  const { value, unit } = POSTPONE_OPTIONS[option];
+  const moved = addInterval(m.nextDueAt, value, unit);
+  return m.weekendOnly ? toWeekend(moved, m.weekendDay) : moved;
 }

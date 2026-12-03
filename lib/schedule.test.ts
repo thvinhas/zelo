@@ -82,6 +82,19 @@ describe("toWeekend", () => {
   });
 });
 
+describe("toWeekend with a preferred day", () => {
+  it("Saturday only: Sunday goes to the next Saturday", () => {
+    expect(toWeekend("2026-12-06", "sabado")).toBe("2026-12-12");
+    expect(toWeekend("2026-12-02", "sabado")).toBe("2026-12-05");
+    expect(toWeekend("2026-12-05", "sabado")).toBe("2026-12-05");
+  });
+  it("Sunday only", () => {
+    expect(toWeekend("2026-12-02", "domingo")).toBe("2026-12-06");
+    expect(toWeekend("2026-12-05", "domingo")).toBe("2026-12-06");
+    expect(toWeekend("2026-12-06", "domingo")).toBe("2026-12-06");
+  });
+});
+
 describe("nextFixedOccurrence", () => {
   it("yearly: same day every year", () => {
     expect(nextFixedOccurrence("2027-03-15", 1, "anos", "2026-12-03")).toBe("2027-03-15");
@@ -103,8 +116,8 @@ describe("nextFixedOccurrence", () => {
 });
 
 describe("planNextDue", () => {
-  const monthly: ScheduleRule = { scheduleMode: "apos_feito", anchorDate: null, weekendOnly: false, intervalValue: 1, intervalUnit: "meses", leadDays: 7 };
-  const fixed: ScheduleRule = { scheduleMode: "data_fixa", anchorDate: "2027-03-15", weekendOnly: false, intervalValue: 1, intervalUnit: "anos", leadDays: 28 };
+  const monthly: ScheduleRule = { scheduleMode: "apos_feito", anchorDate: null, weekendOnly: false, weekendDay: "qualquer", intervalValue: 1, intervalUnit: "meses", leadDays: 7 };
+  const fixed: ScheduleRule = { scheduleMode: "data_fixa", anchorDate: "2027-03-15", weekendOnly: false, weekendDay: "qualquer", intervalValue: 1, intervalUnit: "anos", leadDays: 28 };
 
   it("after-done mode is unchanged", () => {
     expect(planNextDue(monthly, { lastDoneAt: "2026-12-02", today: "2026-12-03" })).toBe("2027-01-02");
@@ -112,6 +125,9 @@ describe("planNextDue", () => {
   it("robot vacuum: monthly, weekend only (Wed → Sat)", () => {
     // 2027-01-06 is a Wednesday
     expect(planNextDue({ ...monthly, weekendOnly: true }, { lastDoneAt: "2026-12-06", today: "2026-12-06" })).toBe("2027-01-09");
+  });
+  it("robot vacuum on Sundays", () => {
+    expect(planNextDue({ ...monthly, weekendOnly: true, weekendDay: "domingo" }, { lastDoneAt: "2026-12-06", today: "2026-12-06" })).toBe("2027-01-10");
   });
   it("fixed date: from today on when created", () => {
     expect(planNextDue(fixed, { lastDoneAt: null, today: "2026-12-03" })).toBe("2027-03-15");
@@ -134,5 +150,18 @@ describe("planNextDue", () => {
     const due = planNextDue(r, { lastDoneAt: null, today: "2027-01-01" });
     expect(due).toBe("2027-03-20");
     expect(planNextDue(r, { lastDoneAt: "2027-03-20", today: "2027-03-20", previousDue: due })).toBe("2028-03-18"); // 17/03/2028 is Fri → Sat 18
+  });
+});
+
+import { postponeDue } from "./schedule";
+
+describe("postponeDue", () => {
+  it("adds the chosen time", () => {
+    expect(postponeDue({ nextDueAt: "2026-12-10", weekendOnly: false, weekendDay: "qualquer" }, "1s")).toBe("2026-12-17");
+    expect(postponeDue({ nextDueAt: "2027-01-31", weekendOnly: false, weekendDay: "qualquer" }, "1m")).toBe("2027-02-28");
+  });
+  it("keeps the weekend rule", () => {
+    // Sat 09/01 + 3 days = Tue 12/01 → Sun 17/01 when Sundays only
+    expect(postponeDue({ nextDueAt: "2027-01-09", weekendOnly: true, weekendDay: "domingo" }, "3d")).toBe("2027-01-17");
   });
 });

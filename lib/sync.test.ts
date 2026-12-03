@@ -11,6 +11,7 @@ function maint(over: Partial<Maintenance> = {}): Maintenance {
     scheduleMode: "apos_feito",
     anchorDate: null,
     weekendOnly: false,
+    weekendDay: "qualquer",
     name: "Filtro",
     type: "renovacao",
     intervalValue: 6,
@@ -42,6 +43,7 @@ function deps(over: Partial<SyncDeps> = {}): SyncDeps {
     deleteEvent: vi.fn().mockResolvedValue(undefined),
     save: vi.fn(async (_u: string, _id: string, patch: Partial<Maintenance>) => maint(patch)),
     appUrl: "https://zelo.app",
+    getCategoryName: vi.fn().mockResolvedValue(null),
     ...over,
   };
 }
@@ -60,6 +62,13 @@ describe("syncMaintenance", () => {
     expect(d.upsertEvent).toHaveBeenCalledWith("tok", "cal", null, expect.objectContaining({ summary: "🔧 Filtro" }));
     expect(d.save).toHaveBeenCalledWith("u1", "m1", { calendarEventId: "ev1", syncStatus: "ok" });
     expect(out.syncStatus).toBe("ok");
+  });
+
+  it("puts the category in the event title", async () => {
+    const d = deps({ getCategoryName: vi.fn().mockResolvedValue("Carro") });
+    await syncMaintenance("u1", maint({ name: "Seguro", categoryId: "c1" }), d);
+    expect(d.getCategoryName).toHaveBeenCalledWith("u1", "c1");
+    expect(d.upsertEvent).toHaveBeenCalledWith("tok", "cal", null, expect.objectContaining({ summary: "🔧 Carro · Seguro" }));
   });
 
   it("creates and stores the calendar on first use", async () => {

@@ -33,6 +33,7 @@ export function scheduleLabel(m: {
   scheduleMode: "apos_feito" | "data_fixa";
   anchorDate: string | null;
   weekendOnly: boolean;
+  weekendDay?: "qualquer" | "sabado" | "domingo";
 }): string {
   let base = intervalLabel(m.intervalValue, m.intervalUnit);
   if (m.scheduleMode === "data_fixa" && m.anchorDate) {
@@ -43,7 +44,9 @@ export function scheduleLabel(m: {
   } else {
     base += " depois da última vez";
   }
-  return m.weekendOnly ? `${base} · só fim de semana` : base;
+  if (!m.weekendOnly) return base;
+  const day = m.weekendDay === "sabado" ? "sempre sábado" : m.weekendDay === "domingo" ? "sempre domingo" : "só fim de semana";
+  return `${base} · ${day}`;
 }
 
 export function weekdayLabel(iso: string): string {

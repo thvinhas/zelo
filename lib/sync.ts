@@ -10,6 +10,7 @@ export type SyncDeps = {
   upsertEvent: (token: string, calendarId: string, eventId: string | null, payload: EventPayload) => Promise<string>;
   deleteEvent: (token: string, calendarId: string, eventId: string) => Promise<void>;
   save: (userId: string, id: string, patch: Partial<NewMaintenance>) => Promise<Maintenance | null>;
+  getCategoryName: (userId: string, categoryId: string) => Promise<string | null>;
   appUrl: string;
 };
 
@@ -28,7 +29,8 @@ export async function syncMaintenance(userId: string, m: Maintenance, deps: Sync
     const calendarId = await ensureCalendarId(userId, token, deps);
     let eventId = m.calendarEventId;
     if (m.active) {
-      eventId = await deps.upsertEvent(token, calendarId, eventId, buildEventPayload(m, deps.appUrl));
+      const categoryName = m.categoryId ? await deps.getCategoryName(userId, m.categoryId) : null;
+      eventId = await deps.upsertEvent(token, calendarId, eventId, buildEventPayload({ ...m, categoryName }, deps.appUrl));
     } else if (eventId) {
       await deps.deleteEvent(token, calendarId, eventId);
       eventId = null;

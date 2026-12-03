@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { INTERVAL_UNITS, MAINTENANCE_TYPES, MAX_LEAD_DAYS } from "./domain";
-import { SCHEDULE_MODES } from "./schedule";
+import { SCHEDULE_MODES, WEEKEND_DAYS } from "./schedule";
 
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data inválida");
 
@@ -52,6 +52,7 @@ export const maintenanceFormSchema = z
   scheduleMode: z.enum(SCHEDULE_MODES).default("apos_feito"),
   anchorDate: z.union([isoDate, z.literal("")]).optional().transform((v) => v || null),
   weekendOnly: z.preprocess((v) => v === "on" || v === "true", z.boolean()),
+  weekendDay: z.enum(WEEKEND_DAYS).default("qualquer"),
 })
   .refine((d) => d.scheduleMode !== "data_fixa" || d.anchorDate, { message: "Informe a data fixa", path: ["anchorDate"] })
   .transform((d) => ({

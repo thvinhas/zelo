@@ -2,7 +2,7 @@
 
 import { useActionState, useState } from "react";
 import { INTERVAL_UNITS, MAINTENANCE_TYPES, MAX_LEAD_DAYS, TYPE_LABELS } from "@/lib/domain";
-import { SCHEDULE_MODES } from "@/lib/schedule";
+import { SCHEDULE_MODES, WEEKEND_DAYS } from "@/lib/schedule";
 import type { FormState } from "@/lib/form-state";
 import type { MaintenanceFormValues } from "@/lib/form-values";
 
@@ -29,6 +29,7 @@ function valuesToInitial(v: Record<string, string>, fallback: MaintenanceFormVal
     scheduleMode: SCHEDULE_MODES.find((m) => m === v.scheduleMode) ?? fallback.scheduleMode,
     anchorDate: v.anchorDate ? v.anchorDate : null,
     weekendOnly: v.weekendOnly === "on",
+    weekendDay: WEEKEND_DAYS.find((d) => d === v.weekendDay) ?? fallback.weekendDay,
   };
 }
 
@@ -77,6 +78,7 @@ function MaintenanceFields({
 }) {
   const [knowsLastDone, setKnowsLastDone] = useState(initial.lastDoneAt != null);
   const [fixedDate, setFixedDate] = useState(initial.scheduleMode === "data_fixa");
+  const [weekendOnly, setWeekendOnly] = useState(initial.weekendOnly);
 
   return (
     <form action={formAction} className="space-y-4">
@@ -157,12 +159,30 @@ function MaintenanceFields({
           </div>
         )}
         <label className="flex items-start gap-2 border-t border-stone-200 pt-2 text-sm">
-          <input type="checkbox" name="weekendOnly" defaultChecked={initial.weekendOnly} className="mt-1" />
+          <input
+            type="checkbox"
+            name="weekendOnly"
+            checked={weekendOnly}
+            onChange={(e) => setWeekendOnly(e.target.checked)}
+            className="mt-1"
+          />
           <span>
             Só em fim de semana
-            <span className="block text-stone-500">se cair de segunda a sexta, passa pro sábado seguinte</span>
+            <span className="block text-stone-500">se cair de segunda a sexta, passa pro fim de semana seguinte</span>
           </span>
         </label>
+        {weekendOnly ? (
+          <div className="pl-6">
+            <label className={label} htmlFor="weekendDay">Qual dia</label>
+            <select id="weekendDay" name="weekendDay" defaultValue={initial.weekendDay} className={`${input} w-auto`}>
+              <option value="qualquer">Sábado ou domingo (dia de semana vai pro sábado)</option>
+              <option value="sabado">Sempre sábado</option>
+              <option value="domingo">Sempre domingo</option>
+            </select>
+          </div>
+        ) : (
+          <input type="hidden" name="weekendDay" value={initial.weekendDay} />
+        )}
       </fieldset>
 
       {!fixedDate && (

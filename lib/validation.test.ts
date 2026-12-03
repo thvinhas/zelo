@@ -42,6 +42,7 @@ describe("maintenanceFormSchema", () => {
         scheduleMode: "apos_feito",
         anchorDate: null,
         weekendOnly: false,
+        weekendDay: "qualquer",
       },
     });
   });

@@ -11,6 +11,7 @@ export type EventSource = {
   providerName: string | null;
   providerPhone: string | null;
   notes: string | null;
+  categoryName?: string | null;
 };
 
 export type EventPayload = {
@@ -48,7 +49,7 @@ export function buildEventPayload(m: EventSource, appUrl: string): EventPayload 
 
   return {
     status: "confirmed",
-    summary: `🔧 ${m.name}`,
+    summary: m.categoryName ? `🔧 ${m.categoryName} · ${m.name}` : `🔧 ${m.name}`,
     description: sections.join("\n\n"),
     start: { date: m.nextDueAt },
     end: { date: addInterval(m.nextDueAt, 1, "dias") },

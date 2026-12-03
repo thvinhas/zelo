@@ -73,9 +73,14 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     return (
       <div className="mt-16 space-y-4 text-center">
         <p className="text-stone-500">Nenhuma manutenção ainda.</p>
-        <Link href="/nova" className="inline-block rounded-md bg-emerald-600 px-4 py-2 font-medium text-white">
-          Cadastrar a primeira
-        </Link>
+        <div className="flex flex-wrap justify-center gap-3">
+          <Link href="/kits" className="inline-block rounded-md bg-emerald-600 px-4 py-2 font-medium text-white">
+            Começar com um kit (Carro, Casa)
+          </Link>
+          <Link href="/nova" className="inline-block rounded-md border border-stone-300 px-4 py-2 font-medium">
+            Cadastrar uma
+          </Link>
+        </div>
       </div>
     );
   }

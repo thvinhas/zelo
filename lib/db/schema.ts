@@ -14,7 +14,7 @@ import {
 } from "drizzle-orm/pg-core";
 import type { AdapterAccountType } from "next-auth/adapters";
 import { INTERVAL_UNITS, MAINTENANCE_TYPES } from "@/lib/domain";
-import { SCHEDULE_MODES } from "@/lib/schedule";
+import { SCHEDULE_MODES, WEEKEND_DAYS } from "@/lib/schedule";
 
 // Auth.js tables (shape required by @auth/drizzle-adapter)
 export const users = pgTable("user", {
@@ -64,6 +64,7 @@ export const maintenanceType = pgEnum("maintenance_type", MAINTENANCE_TYPES);
 export const intervalUnit = pgEnum("interval_unit", INTERVAL_UNITS);
 export const syncStatus = pgEnum("sync_status", ["ok", "pendente"]);
 export const scheduleMode = pgEnum("schedule_mode", SCHEDULE_MODES);
+export const weekendDay = pgEnum("weekend_day", WEEKEND_DAYS);
 
 export const userSettings = pgTable("user_settings", {
   userId: text("user_id").primaryKey().references(() => users.id, { onDelete: "cascade" }),
@@ -95,6 +96,8 @@ export const maintenances = pgTable("maintenances", {
   anchorDate: date("anchor_date"),
   // Weekday due dates move to the following Saturday.
   weekendOnly: boolean("weekend_only").notNull().default(false),
+  // qualquer: Sat or Sun (weekday → Saturday); sabado / domingo: always that day.
+  weekendDay: weekendDay("weekend_day").notNull().default("qualquer"),
   leadDays: integer("lead_days").notNull(),
   checklist: text("checklist").array().notNull().default(sql`'{}'::text[]`),
   providerName: text("provider_name"),

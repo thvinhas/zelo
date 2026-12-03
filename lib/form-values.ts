@@ -1,6 +1,6 @@
 import type { Maintenance } from "@/lib/db/schema";
 import type { IntervalUnit, MaintenanceType } from "@/lib/domain";
-import { fixedOccurrenceOnOrBefore, type ScheduleMode } from "@/lib/schedule";
+import { fixedOccurrenceOnOrBefore, type ScheduleMode, type WeekendDay } from "@/lib/schedule";
 import type { Suggestion } from "@/lib/suggest/schema";
 
 // Plain (non-client) module so server pages can build form values too.
@@ -20,6 +20,7 @@ export type MaintenanceFormValues = {
   scheduleMode: ScheduleMode;
   anchorDate: string | null;
   weekendOnly: boolean;
+  weekendDay: WeekendDay;
 };
 
 export function suggestionToValues(s: Suggestion): MaintenanceFormValues {
@@ -33,6 +34,7 @@ export function suggestionToValues(s: Suggestion): MaintenanceFormValues {
     scheduleMode: "apos_feito",
     anchorDate: null,
     weekendOnly: false,
+    weekendDay: "qualquer",
   };
 }
 
@@ -59,5 +61,6 @@ export function maintenanceToValues(m: Maintenance, categoryName: string | null)
           : m.nextDueAt
         : null,
     weekendOnly: m.weekendOnly,
+    weekendDay: m.weekendDay,
   };
 }

@@ -161,3 +161,11 @@ export async function countUncategorized(userId: string): Promise<number> {
     .where(and(eq(maintenances.userId, userId), isNull(maintenances.categoryId)));
   return row?.n ?? 0;
 }
+
+export async function listMaintenancesInCategory(userId: string, categoryId: string): Promise<Maintenance[]> {
+  if (!UUID_RE.test(categoryId)) return [];
+  return db
+    .select()
+    .from(maintenances)
+    .where(and(eq(maintenances.userId, userId), eq(maintenances.categoryId, categoryId)));
+}

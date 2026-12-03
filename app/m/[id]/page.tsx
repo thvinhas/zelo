@@ -1,12 +1,12 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { deleteMaintenanceAction, togglePauseAction } from "@/app/actions";
+import { deleteMaintenanceAction, postponeAction, togglePauseAction } from "@/app/actions";
 import { ConfirmSubmit } from "@/components/ConfirmSubmit";
 import { getCategory, getMaintenance, listLogs } from "@/lib/db/queries";
 import { TYPE_LABELS } from "@/lib/domain";
 import { appTimeZone } from "@/lib/env";
 import { formatMoney, formatDateBR, relativeDays, scheduleLabel, weekdayLabel, whatsappLink } from "@/lib/format";
-import { daysBetween, todayISO } from "@/lib/schedule";
+import { daysBetween, POSTPONE_OPTIONS, todayISO } from "@/lib/schedule";
 import { requireUserId } from "@/lib/session";
 
 export default async function DetailPage({ params }: { params: Promise<{ id: string }> }) {
@@ -39,9 +39,22 @@ export default async function DetailPage({ params }: { params: Promise<{ id: str
         {m.lastDoneAt && <p className="text-sm text-stone-500">Última: {formatDateBR(m.lastDoneAt)}</p>}
         {m.syncStatus === "pendente" && <p className="mt-2 text-sm text-amber-700">Não sincronizado com o Google Agenda.</p>}
         {m.active && (
-          <Link href={`/m/${m.id}/feito`} className="mt-3 inline-block rounded-md bg-emerald-600 px-4 py-2 font-medium text-white">
-            Marcar como feito
-          </Link>
+          <div className="mt-3 flex flex-wrap items-center gap-3">
+            <Link href={`/m/${m.id}/feito`} className="inline-block rounded-md bg-emerald-600 px-4 py-2 font-medium text-white">
+              Marcar como feito
+            </Link>
+            <form action={postponeAction.bind(null, m.id)} className="flex items-center gap-2">
+              <label htmlFor="by" className="sr-only">Adiar por</label>
+              <select id="by" name="by" defaultValue="1s" className="rounded-md border border-stone-300 bg-white px-2 py-2 text-sm">
+                {Object.entries(POSTPONE_OPTIONS).map(([key, o]) => (
+                  <option key={key} value={key}>
+                    {o.label}
+                  </option>
+                ))}
+              </select>
+              <button className="rounded-md border border-stone-300 px-3 py-2 text-sm font-medium hover:bg-stone-50">Adiar</button>
+            </form>
+          </div>
         )}
       </div>
 
