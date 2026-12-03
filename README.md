@@ -8,4 +8,6 @@ Sistema pessoal de manutenção: descreva o que precisa de manutenção, a IA su
 ## Comandos
 - `npm run dev` — local em http://localhost:3000
 - `npm test` — testes
-- `npm run db:push` — aplica o schema no Neon
+- `npm run db:migrate` — aplica as migrações (`drizzle/`) no banco. No Vercel isso roda sozinho a cada deploy (`vercel-build`).
+- `npm run db:push` — empurra o schema direto (só pra desenvolvimento)
+- Mudou o schema? `npx drizzle-kit generate` e faz commit da pasta `drizzle/`
