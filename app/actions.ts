@@ -21,7 +21,7 @@ import type { FormState } from "@/lib/form-state";
 import { deleteEvent } from "@/lib/google/calendar";
 import { ReauthRequiredError } from "@/lib/google/oauth";
 import { getGoogleAccessToken } from "@/lib/google/token";
-import { addInterval, computeNextDue, todayISO } from "@/lib/schedule";
+import { planNextDue, todayISO, toWeekend } from "@/lib/schedule";
 import { requireUserId } from "@/lib/session";
 import { suggest, type SuggestResult } from "@/lib/suggest";
 import { askGemini } from "@/lib/suggest/gemini";
@@ -60,13 +60,7 @@ export async function createMaintenanceAction(_prev: FormState, formData: FormDa
   const { category, ...d } = parsed.data;
   const categoryId = await findOrCreateCategory(userId, category);
 
-  const nextDueAt = computeNextDue({
-    lastDoneAt: d.lastDoneAt,
-    intervalValue: d.intervalValue,
-    intervalUnit: d.intervalUnit,
-    leadDays: d.leadDays,
-    today: todayISO(appTimeZone()),
-  });
+  const nextDueAt = planNextDue(d, { lastDoneAt: d.lastDoneAt, today: todayISO(appTimeZone()) });
   const row = await insertMaintenance({ ...d, categoryId, userId, nextDueAt, syncStatus: "pendente" });
   await syncOrReauth(userId, row);
   revalidate();
@@ -82,8 +76,26 @@ export async function updateMaintenanceAction(id: string, _prev: FormState, form
   const { category, ...d } = parsed.data;
   const categoryId = await findOrCreateCategory(userId, category);
 
-  const nextDueAt = d.lastDoneAt ? addInterval(d.lastDoneAt, d.intervalValue, d.intervalUnit) : existing.nextDueAt;
-  const row = await updateMaintenance(userId, id, { ...d, categoryId, nextDueAt, syncStatus: "pendente" });
+  const today = todayISO(appTimeZone());
+  const ruleChanged =
+    d.scheduleMode !== existing.scheduleMode ||
+    d.anchorDate !== existing.anchorDate ||
+    d.weekendOnly !== existing.weekendOnly ||
+    d.intervalValue !== existing.intervalValue ||
+    d.intervalUnit !== existing.intervalUnit;
+  // Keep the current due date unless the rule or the last-done date changed.
+  const nextDueAt =
+    d.scheduleMode === "data_fixa"
+      ? ruleChanged
+        ? planNextDue(d, { lastDoneAt: existing.lastDoneAt, today })
+        : existing.nextDueAt
+      : d.lastDoneAt
+        ? planNextDue(d, { lastDoneAt: d.lastDoneAt, today })
+        : d.weekendOnly
+          ? toWeekend(existing.nextDueAt)
+          : existing.nextDueAt;
+  const lastDoneAt = d.scheduleMode === "data_fixa" ? existing.lastDoneAt : d.lastDoneAt;
+  const row = await updateMaintenance(userId, id, { ...d, lastDoneAt, categoryId, nextDueAt, syncStatus: "pendente" });
   if (row) await syncOrReauth(userId, row);
   revalidate(id);
   redirect(`/m/${id}`);
@@ -101,7 +113,11 @@ export async function markDoneAction(id: string, _prev: FormState, formData: For
   await insertLog({ maintenanceId: id, doneAt: d.doneAt, cost: d.cost, providerName, notes: d.notes });
   const row = await updateMaintenance(userId, id, {
     lastDoneAt: d.doneAt,
-    nextDueAt: addInterval(d.doneAt, existing.intervalValue, existing.intervalUnit),
+    nextDueAt: planNextDue(existing, {
+      lastDoneAt: d.doneAt,
+      today: todayISO(appTimeZone()),
+      previousDue: existing.scheduleMode === "data_fixa" ? existing.nextDueAt : null,
+    }),
     providerName,
     syncStatus: "pendente",
   });

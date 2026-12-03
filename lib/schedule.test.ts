@@ -66,3 +66,73 @@ describe("groupByDue", () => {
     expect(g.depois.map((i) => i.id)).toEqual(["later"]);
   });
 });
+
+import { fixedOccurrenceOnOrBefore, nextFixedOccurrence, planNextDue, toWeekend, weekday, type ScheduleRule } from "./schedule";
+
+describe("toWeekend", () => {
+  it("keeps Saturday and Sunday", () => {
+    expect(toWeekend("2026-12-05")).toBe("2026-12-05"); // Sat
+    expect(toWeekend("2026-12-06")).toBe("2026-12-06"); // Sun
+  });
+  it("moves a weekday to the following Saturday", () => {
+    expect(weekday("2026-12-02")).toBe(3); // Wed
+    expect(toWeekend("2026-12-02")).toBe("2026-12-05");
+    expect(toWeekend("2026-12-07")).toBe("2026-12-12"); // Mon
+    expect(toWeekend("2026-12-31")).toBe("2027-01-02"); // Thu across the year
+  });
+});
+
+describe("nextFixedOccurrence", () => {
+  it("yearly: same day every year", () => {
+    expect(nextFixedOccurrence("2027-03-15", 1, "anos", "2026-12-03")).toBe("2027-03-15");
+    expect(nextFixedOccurrence("2025-03-15", 1, "anos", "2026-12-03")).toBe("2027-03-15");
+    expect(nextFixedOccurrence("2027-03-15", 1, "anos", "2027-03-15")).toBe("2028-03-15");
+  });
+  it("a far-future anchor still gives the first occurrence after the date", () => {
+    expect(nextFixedOccurrence("2030-01-10", 1, "meses", "2026-12-03")).toBe("2026-12-10");
+  });
+  it("monthly on the 31st does not drift after short months", () => {
+    expect(nextFixedOccurrence("2027-01-31", 1, "meses", "2027-02-01")).toBe("2027-02-28");
+    expect(nextFixedOccurrence("2027-01-31", 1, "meses", "2027-02-28")).toBe("2027-03-31");
+  });
+  it("finds the occurrence on or before a date", () => {
+    expect(fixedOccurrenceOnOrBefore("2027-03-15", 1, "anos", "2027-03-18")).toBe("2027-03-15");
+    expect(fixedOccurrenceOnOrBefore("2027-03-15", 1, "anos", "2027-03-15")).toBe("2027-03-15");
+    expect(fixedOccurrenceOnOrBefore("2027-01-31", 1, "meses", "2027-03-05")).toBe("2027-02-28");
+  });
+});
+
+describe("planNextDue", () => {
+  const monthly: ScheduleRule = { scheduleMode: "apos_feito", anchorDate: null, weekendOnly: false, intervalValue: 1, intervalUnit: "meses", leadDays: 7 };
+  const fixed: ScheduleRule = { scheduleMode: "data_fixa", anchorDate: "2027-03-15", weekendOnly: false, intervalValue: 1, intervalUnit: "anos", leadDays: 28 };
+
+  it("after-done mode is unchanged", () => {
+    expect(planNextDue(monthly, { lastDoneAt: "2026-12-02", today: "2026-12-03" })).toBe("2027-01-02");
+  });
+  it("robot vacuum: monthly, weekend only (Wed → Sat)", () => {
+    // 2027-01-06 is a Wednesday
+    expect(planNextDue({ ...monthly, weekendOnly: true }, { lastDoneAt: "2026-12-06", today: "2026-12-06" })).toBe("2027-01-09");
+  });
+  it("fixed date: from today on when created", () => {
+    expect(planNextDue(fixed, { lastDoneAt: null, today: "2026-12-03" })).toBe("2027-03-15");
+    expect(planNextDue(fixed, { lastDoneAt: null, today: "2027-03-15" })).toBe("2027-03-15");
+  });
+  it("fixed date: a future anchor is the next due date, even if done recently", () => {
+    expect(planNextDue({ ...fixed, anchorDate: "2027-12-10" }, { lastDoneAt: "2026-12-03", today: "2026-12-03" })).toBe("2027-12-10");
+  });
+  it("fixed date: a past anchor (original contract date) gives the next occurrence from today", () => {
+    expect(planNextDue({ ...fixed, anchorDate: "2024-03-15" }, { lastDoneAt: null, today: "2026-12-03" })).toBe("2027-03-15");
+  });
+  it("fixed date: done early still moves to next year", () => {
+    expect(planNextDue(fixed, { lastDoneAt: "2027-03-01", today: "2027-03-01", previousDue: "2027-03-15" })).toBe("2028-03-15");
+  });
+  it("fixed date: done late keeps the same day next year", () => {
+    expect(planNextDue(fixed, { lastDoneAt: "2027-04-02", today: "2027-04-02", previousDue: "2027-03-15" })).toBe("2028-03-15");
+  });
+  it("fixed date + weekend: marking done after the shifted date goes to next year", () => {
+    const r = { ...fixed, anchorDate: "2027-03-17", weekendOnly: true }; // Wed → Sat 20th
+    const due = planNextDue(r, { lastDoneAt: null, today: "2027-01-01" });
+    expect(due).toBe("2027-03-20");
+    expect(planNextDue(r, { lastDoneAt: "2027-03-20", today: "2027-03-20", previousDue: due })).toBe("2028-03-18"); // 17/03/2028 is Fri → Sat 18
+  });
+});

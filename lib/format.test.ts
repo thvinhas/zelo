@@ -23,3 +23,15 @@ describe("format", () => {
     expect(whatsappLink("+55 71 99999-0000")).toBe("https://wa.me/5571999990000");
   });
 });
+
+import { scheduleLabel, weekdayLabel } from "./format";
+
+describe("scheduleLabel", () => {
+  const base = { intervalValue: 1, intervalUnit: "anos" as const, scheduleMode: "data_fixa" as const, anchorDate: "2027-03-15", weekendOnly: false };
+  it("describes a yearly fixed date", () => expect(scheduleLabel(base)).toBe("todo ano no dia 15/03"));
+  it("describes a monthly weekend-only rule", () =>
+    expect(scheduleLabel({ ...base, intervalUnit: "meses", scheduleMode: "apos_feito", anchorDate: null, weekendOnly: true })).toBe(
+      "todo mês depois da última vez · só fim de semana",
+    ));
+  it("names the weekday", () => expect(weekdayLabel("2027-01-09")).toBe("sábado"));
+});

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { INTERVAL_UNITS, MAINTENANCE_TYPES, MAX_LEAD_DAYS } from "./domain";
+import { SCHEDULE_MODES } from "./schedule";
 
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data inválida");
 
@@ -19,7 +20,8 @@ const optionalMoney = z.preprocess((v) => {
   return s;
 }, z.string().regex(/^\d{1,8}(\.\d{1,2})?$/, "Valor inválido").nullable());
 
-export const maintenanceFormSchema = z.object({
+export const maintenanceFormSchema = z
+  .object({
   name: z.string().trim().min(1, "Informe o nome").max(120, "Nome muito longo"),
   category: z.preprocess(
     (v) => (typeof v === "string" && v.trim() !== "" ? v.replace(/\s+/g, " ").trim() : null),
@@ -46,8 +48,17 @@ export const maintenanceFormSchema = z.object({
   providerPhone: optionalText,
   estimatedCost: optionalMoney,
   notes: optionalText,
-  lastDoneAt: z.union([isoDate, z.literal("")]).transform((v) => v || null),
-});
+  lastDoneAt: z.union([isoDate, z.literal("")]).optional().transform((v) => v || null),
+  scheduleMode: z.enum(SCHEDULE_MODES).default("apos_feito"),
+  anchorDate: z.union([isoDate, z.literal("")]).optional().transform((v) => v || null),
+  weekendOnly: z.preprocess((v) => v === "on" || v === "true", z.boolean()),
+})
+  .refine((d) => d.scheduleMode !== "data_fixa" || d.anchorDate, { message: "Informe a data fixa", path: ["anchorDate"] })
+  .transform((d) => ({
+    ...d,
+    anchorDate: d.scheduleMode === "data_fixa" ? d.anchorDate : null,
+    lastDoneAt: d.scheduleMode === "data_fixa" ? null : d.lastDoneAt,
+  }));
 
 export const doneFormSchema = z.object({
   doneAt: isoDate,

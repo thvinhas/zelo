@@ -60,3 +60,94 @@ export function groupByDue<T extends { nextDueAt: string }>(
   }
   return { atrasadas, proximos, depois };
 }
+
+export const SCHEDULE_MODES = ["apos_feito", "data_fixa"] as const;
+export type ScheduleMode = (typeof SCHEDULE_MODES)[number];
+
+/** 0 = Sunday … 6 = Saturday */
+export function weekday(dateISO: string): number {
+  const [y, m, d] = parse(dateISO);
+  return new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+}
+
+/** Saturday and Sunday stay; Monday–Friday move to the following Saturday. */
+export function toWeekend(dateISO: string): string {
+  const wd = weekday(dateISO);
+  if (wd === 0 || wd === 6) return dateISO;
+  return addInterval(dateISO, 6 - wd, "dias");
+}
+
+/**
+ * First occurrence of a fixed-date rule strictly after `after`.
+ * Occurrences are always computed from the anchor (anchor + k·interval), so a 31st or a
+ * 29 Feb comes back in the months/years that have it instead of drifting.
+ */
+export function nextFixedOccurrence(anchorISO: string, value: number, unit: IntervalUnit, after: string): string {
+  if (anchorISO > after) {
+    // Walk backwards so an anchor far in the future still yields the first occurrence after `after`.
+    let k = 0;
+    while (k > -10_000 && addInterval(anchorISO, (k - 1) * value, unit) > after) k--;
+    return addInterval(anchorISO, k * value, unit);
+  }
+  let k = 1;
+  let candidate = addInterval(anchorISO, value, unit);
+  while (candidate <= after && k < 100_000) {
+    k++;
+    candidate = addInterval(anchorISO, k * value, unit);
+  }
+  return candidate;
+}
+
+export type ScheduleRule = {
+  scheduleMode: ScheduleMode;
+  anchorDate: string | null;
+  weekendOnly: boolean;
+  intervalValue: number;
+  intervalUnit: IntervalUnit;
+  leadDays: number;
+};
+
+/** Latest occurrence of a fixed-date rule on or before `date`. */
+export function fixedOccurrenceOnOrBefore(anchorISO: string, value: number, unit: IntervalUnit, date: string): string {
+  const next = nextFixedOccurrence(anchorISO, value, unit, date);
+  let k = 0;
+  // Step back one interval from `next`, recomputed from the anchor to avoid clamping drift.
+  while (k > -100_000 && addInterval(anchorISO, (k - 1) * value, unit) >= next) k--;
+  let prev = addInterval(anchorISO, (k - 1) * value, unit);
+  while (addInterval(anchorISO, k * value, unit) < next) {
+    prev = addInterval(anchorISO, k * value, unit);
+    k++;
+  }
+  return prev;
+}
+
+/**
+ * Next due date for a maintenance.
+ * - apos_feito: last done + interval (never done: today + lead days).
+ * - data_fixa: always on the anchor's dates (anchor + k·interval). The next one after the last time it
+ *   was done, or from today on. When marking done, `previousDue` makes the occurrence that was due count
+ *   as handled even if it was done early.
+ * - weekendOnly: a weekday result moves to the following Saturday.
+ */
+export function planNextDue(
+  rule: ScheduleRule,
+  ctx: { lastDoneAt: string | null; today: string; previousDue?: string | null },
+): string {
+  let due: string;
+  if (rule.scheduleMode === "data_fixa" && rule.anchorDate) {
+    const { anchorDate, intervalValue: v, intervalUnit: u } = rule;
+    let after = addInterval(ctx.today, -1, "dias");
+    if (ctx.lastDoneAt && ctx.lastDoneAt > after) after = ctx.lastDoneAt;
+    // The date the user typed is the next due date: nothing before it counts.
+    const dayBeforeAnchor = addInterval(anchorDate, -1, "dias");
+    if (dayBeforeAnchor > after) after = dayBeforeAnchor;
+    if (ctx.previousDue) {
+      const handled = fixedOccurrenceOnOrBefore(anchorDate, v, u, ctx.previousDue);
+      if (handled > after) after = handled;
+    }
+    due = nextFixedOccurrence(anchorDate, v, u, after);
+  } else {
+    due = computeNextDue({ ...rule, lastDoneAt: ctx.lastDoneAt, today: ctx.today });
+  }
+  return rule.weekendOnly ? toWeekend(due) : due;
+}

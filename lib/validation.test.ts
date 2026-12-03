@@ -39,6 +39,9 @@ describe("maintenanceFormSchema", () => {
         estimatedCost: "1250.50",
         notes: null,
         lastDoneAt: null,
+        scheduleMode: "apos_feito",
+        anchorDate: null,
+        weekendOnly: false,
       },
     });
   });
@@ -108,5 +111,23 @@ describe("doneFormSchema", () => {
   it("parses a done form", () => {
     const r = parseForm(doneFormSchema, fd({ doneAt: "2026-10-02", cost: "200,00", providerName: "João", notes: "" }));
     expect(r).toEqual({ ok: true, data: { doneAt: "2026-10-02", cost: "200.00", providerName: "João", notes: null } });
+  });
+});
+
+describe("schedule fields", () => {
+  it("defaults to after-done, not weekend-only", () => {
+    const r = parseForm(maintenanceFormSchema, fd(valid));
+    expect(r.ok && [r.data.scheduleMode, r.data.anchorDate, r.data.weekendOnly]).toEqual(["apos_feito", null, false]);
+  });
+  it("fixed date requires the date and drops lastDoneAt", () => {
+    expect(parseForm(maintenanceFormSchema, fd({ ...valid, scheduleMode: "data_fixa" })).ok).toBe(false);
+    const f = fd({ ...valid, scheduleMode: "data_fixa", anchorDate: "2027-03-15", weekendOnly: "on", lastDoneAt: "2026-01-01" });
+    const r = parseForm(maintenanceFormSchema, f);
+    expect(r.ok && [r.data.anchorDate, r.data.weekendOnly, r.data.lastDoneAt]).toEqual(["2027-03-15", true, null]);
+  });
+  it("accepts a form without lastDoneAt (fixed-date mode hides it)", () => {
+    const f = fd({ ...valid, scheduleMode: "data_fixa", anchorDate: "2027-03-15" });
+    f.delete("lastDoneAt");
+    expect(parseForm(maintenanceFormSchema, f).ok).toBe(true);
   });
 });

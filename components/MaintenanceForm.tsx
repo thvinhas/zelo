@@ -2,6 +2,7 @@
 
 import { useActionState, useState } from "react";
 import { INTERVAL_UNITS, MAINTENANCE_TYPES, MAX_LEAD_DAYS, TYPE_LABELS } from "@/lib/domain";
+import { SCHEDULE_MODES } from "@/lib/schedule";
 import type { FormState } from "@/lib/form-state";
 import type { MaintenanceFormValues } from "@/lib/form-values";
 
@@ -25,6 +26,9 @@ function valuesToInitial(v: Record<string, string>, fallback: MaintenanceFormVal
     estimatedCost: v.estimatedCost ?? null,
     notes: v.notes ?? null,
     lastDoneAt: v.lastDoneAt ? v.lastDoneAt : null,
+    scheduleMode: SCHEDULE_MODES.find((m) => m === v.scheduleMode) ?? fallback.scheduleMode,
+    anchorDate: v.anchorDate ? v.anchorDate : null,
+    weekendOnly: v.weekendOnly === "on",
   };
 }
 
@@ -72,6 +76,7 @@ function MaintenanceFields({
   categories: string[];
 }) {
   const [knowsLastDone, setKnowsLastDone] = useState(initial.lastDoneAt != null);
+  const [fixedDate, setFixedDate] = useState(initial.scheduleMode === "data_fixa");
 
   return (
     <form action={formAction} className="space-y-4">
@@ -128,6 +133,39 @@ function MaintenanceFields({
         </div>
       </div>
 
+      <fieldset className="space-y-2 rounded-lg border border-stone-200 bg-stone-50 p-3">
+        <legend className="px-1 text-sm font-medium text-stone-700">Quando vence</legend>
+        <label className="flex items-start gap-2 text-sm">
+          <input type="radio" name="scheduleMode" value="apos_feito" checked={!fixedDate} onChange={() => setFixedDate(false)} className="mt-1" />
+          <span>
+            Contando da última vez que fiz
+            <span className="block text-stone-500">ex.: troca de filtro a cada 6 meses depois da última troca</span>
+          </span>
+        </label>
+        <label className="flex items-start gap-2 text-sm">
+          <input type="radio" name="scheduleMode" value="data_fixa" checked={fixedDate} onChange={() => setFixedDate(true)} className="mt-1" />
+          <span>
+            Sempre numa data fixa
+            <span className="block text-stone-500">ex.: seguro ou motor tax que vencem todo 15/03, não importa quando paguei</span>
+          </span>
+        </label>
+        {fixedDate && (
+          <div className="pl-6">
+            <label className={label} htmlFor="anchorDate">Próximo vencimento</label>
+            <input type="date" id="anchorDate" name="anchorDate" required defaultValue={initial.anchorDate ?? ""} className={`${input} w-auto`} />
+            <p className="mt-1 text-xs text-stone-500">Depois repete nesse mesmo dia, conforme a frequência acima.</p>
+          </div>
+        )}
+        <label className="flex items-start gap-2 border-t border-stone-200 pt-2 text-sm">
+          <input type="checkbox" name="weekendOnly" defaultChecked={initial.weekendOnly} className="mt-1" />
+          <span>
+            Só em fim de semana
+            <span className="block text-stone-500">se cair de segunda a sexta, passa pro sábado seguinte</span>
+          </span>
+        </label>
+      </fieldset>
+
+      {!fixedDate && (
       <div>
         <span className={label}>Última vez feita</span>
         <div className="flex flex-wrap items-center gap-3 text-sm">
@@ -144,6 +182,7 @@ function MaintenanceFields({
           )}
         </div>
       </div>
+      )}
 
       <div>
         <label className={label} htmlFor="checklist">Checklist (um item por linha)</label>

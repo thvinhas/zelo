@@ -5,7 +5,7 @@ import { ConfirmSubmit } from "@/components/ConfirmSubmit";
 import { getCategory, getMaintenance, listLogs } from "@/lib/db/queries";
 import { TYPE_LABELS } from "@/lib/domain";
 import { appTimeZone } from "@/lib/env";
-import { formatMoney, formatDateBR, intervalLabel, relativeDays, whatsappLink } from "@/lib/format";
+import { formatMoney, formatDateBR, relativeDays, scheduleLabel, weekdayLabel, whatsappLink } from "@/lib/format";
 import { daysBetween, todayISO } from "@/lib/schedule";
 import { requireUserId } from "@/lib/session";
 
@@ -26,7 +26,7 @@ export default async function DetailPage({ params }: { params: Promise<{ id: str
         </Link>
         <h1 className="mt-2 text-xl font-semibold">{m.name}</h1>
         <p className="text-stone-500">
-          {TYPE_LABELS[m.type]} · {intervalLabel(m.intervalValue, m.intervalUnit)} · aviso {m.leadDays} dia(s) antes
+          {TYPE_LABELS[m.type]} · {scheduleLabel(m)} · aviso {m.leadDays} dia(s) antes
           {!m.active && " · pausada"}
         </p>
       </div>
@@ -34,7 +34,7 @@ export default async function DetailPage({ params }: { params: Promise<{ id: str
       <div className="rounded-lg border border-stone-200 bg-white p-4">
         <p className="text-sm text-stone-500">Próxima</p>
         <p className="text-lg font-medium">
-          {formatDateBR(m.nextDueAt)} <span className={days < 0 ? "text-red-600" : "text-stone-500"}>({relativeDays(days)})</span>
+          {formatDateBR(m.nextDueAt)} <span className="text-stone-500">({weekdayLabel(m.nextDueAt)})</span> <span className={days < 0 ? "text-red-600" : "text-stone-500"}>({relativeDays(days)})</span>
         </p>
         {m.lastDoneAt && <p className="text-sm text-stone-500">Última: {formatDateBR(m.lastDoneAt)}</p>}
         {m.syncStatus === "pendente" && <p className="mt-2 text-sm text-amber-700">Não sincronizado com o Google Agenda.</p>}

@@ -24,6 +24,33 @@ export function intervalLabel(value: number, unit: IntervalUnit): string {
 }
 
 // Irish numbers by default: "087 123 4567" → 353871234567. Numbers with "+" or "00" keep their country code.
+const WEEKDAY_PT = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];
+
+/** e.g. "a cada 6 meses", "todo ano no dia 15/03", "todo mês no dia 10 · só fim de semana" */
+export function scheduleLabel(m: {
+  intervalValue: number;
+  intervalUnit: IntervalUnit;
+  scheduleMode: "apos_feito" | "data_fixa";
+  anchorDate: string | null;
+  weekendOnly: boolean;
+}): string {
+  let base = intervalLabel(m.intervalValue, m.intervalUnit);
+  if (m.scheduleMode === "data_fixa" && m.anchorDate) {
+    const [, mm, dd] = m.anchorDate.split("-");
+    if (m.intervalUnit === "anos") base += ` no dia ${dd}/${mm}`;
+    else if (m.intervalUnit === "meses") base += ` no dia ${Number(dd)}`;
+    else base += ` a partir de ${formatDateBR(m.anchorDate)}`;
+  } else {
+    base += " depois da última vez";
+  }
+  return m.weekendOnly ? `${base} · só fim de semana` : base;
+}
+
+export function weekdayLabel(iso: string): string {
+  const [y, m, d] = iso.split("-").map(Number);
+  return WEEKDAY_PT[new Date(Date.UTC(y, m - 1, d)).getUTCDay()];
+}
+
 export function whatsappLink(phone: string): string {
   const raw = phone.trim();
   let digits = raw.replace(/\D/g, "");
