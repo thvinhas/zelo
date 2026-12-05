@@ -22,7 +22,7 @@ import type { FormState } from "@/lib/form-state";
 import { deleteEvent } from "@/lib/google/calendar";
 import { ReauthRequiredError } from "@/lib/google/oauth";
 import { getGoogleAccessToken } from "@/lib/google/token";
-import { getKit, planKit } from "@/lib/kits";
+import { getKit, kitFirstDue, planKit } from "@/lib/kits";
 import { planNextDue, POSTPONE_OPTIONS, postponeDue, todayISO, toWeekend, type PostponeOption } from "@/lib/schedule";
 import { requireUserId } from "@/lib/session";
 import { suggest, type SuggestResult } from "@/lib/suggest";
@@ -237,8 +237,9 @@ export async function createKitAction(slug: string, _prev: FormState, formData: 
         type: item.type,
         checklist: item.checklist,
         estimatedCost: item.estimatedCost == null ? null : String(item.estimatedCost),
+        notes: item.notes ?? null,
         lastDoneAt: item.lastDoneAt,
-        nextDueAt: planNextDue(rule, { lastDoneAt: item.lastDoneAt, today }),
+        nextDueAt: kitFirstDue(item, today) ?? planNextDue(rule, { lastDoneAt: item.lastDoneAt, today }),
         syncStatus: "pendente",
       }),
     );
