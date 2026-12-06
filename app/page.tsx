@@ -8,6 +8,16 @@ import { groupByDue, todayISO } from "@/lib/schedule";
 import { requireUserId } from "@/lib/session";
 
 const NONE = "nenhuma";
+const STATUSES = ["atrasadas", "em-dia", "pausadas"] as const;
+type Status = (typeof STATUSES)[number];
+
+function hrefFor(c: string | undefined, s: Status | undefined): string {
+  const params = new URLSearchParams();
+  if (c) params.set("c", c);
+  if (s) params.set("s", s);
+  const q = params.toString();
+  return q ? `/?${q}` : "/";
+}
 
 function Section({
   title,
@@ -46,11 +56,13 @@ function Chip({ href, active, children }: { href: string; active: boolean; child
   );
 }
 
-export default async function Dashboard({ searchParams }: { searchParams: Promise<{ c?: string | string[] }> }) {
+export default async function Dashboard({ searchParams }: { searchParams: Promise<{ c?: string | string[]; s?: string | string[] }> }) {
   const userId = await requireUserId();
   const [all, categories] = await Promise.all([listMaintenances(userId), listCategories(userId)]);
-  const raw = (await searchParams).c;
+  const sp = await searchParams;
+  const raw = sp.c;
   const selected = typeof raw === "string" ? raw : undefined;
+  const status = STATUSES.find((x) => x === sp.s);
   const categoryNames = new Map(categories.map((c) => [c.id, c.name]));
   const filter =
     selected === NONE ? NONE : selected && categoryNames.has(selected) ? selected : undefined;
@@ -64,6 +76,8 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     today,
   );
   const paused = visible.filter((m) => !m.active);
+  const emDia = [...groups.proximos, ...groups.depois];
+  const show = (s: Status) => status === undefined || status === s;
   const pending = all.filter((m) => m.syncStatus === "pendente").length;
   const countFor = (id: string | null) => all.filter((m) => (m.categoryId ?? null) === id).length;
   const uncategorized = countFor(null);
@@ -96,21 +110,38 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
 
       {categories.length > 0 && (
         <nav aria-label="Categorias" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
-          <Chip href="/" active={filter === undefined}>
+          <Chip href={hrefFor(undefined, status)} active={filter === undefined}>
             Todas · {all.length}
           </Chip>
           {categories.map((c) => (
-            <Chip key={c.id} href={`/?c=${c.id}`} active={filter === c.id}>
+            <Chip key={c.id} href={hrefFor(c.id, status)} active={filter === c.id}>
               {c.name} · {countFor(c.id)}
             </Chip>
           ))}
           {uncategorized > 0 && (
-            <Chip href={`/?c=${NONE}`} active={filter === NONE}>
+            <Chip href={hrefFor(NONE, status)} active={filter === NONE}>
               Sem categoria · {uncategorized}
             </Chip>
           )}
         </nav>
       )}
+
+      <nav aria-label="Situação" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
+        <Chip href={hrefFor(filter, undefined)} active={status === undefined}>
+          Todas · {visible.length}
+        </Chip>
+        <Chip href={hrefFor(filter, "atrasadas")} active={status === "atrasadas"}>
+          <span className="text-red-600">●</span> Atrasadas · {groups.atrasadas.length}
+        </Chip>
+        <Chip href={hrefFor(filter, "em-dia")} active={status === "em-dia"}>
+          <span className="text-emerald-600">●</span> Em dia · {emDia.length}
+        </Chip>
+        {paused.length > 0 && (
+          <Chip href={hrefFor(filter, "pausadas")} active={status === "pausadas"}>
+            Pausadas · {paused.length}
+          </Chip>
+        )}
+      </nav>
 
       {spentLabel && (
         <h1 className="text-xl font-semibold">{spentLabel}</h1>
@@ -118,10 +149,17 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
 
       {visible.length === 0 && <p className="text-stone-500">Nenhuma manutenção nesta categoria.</p>}
 
-      <Section title="Atrasadas" items={groups.atrasadas} today={today} categoryNames={categoryNames} />
-      <Section title="Próximos 30 dias" items={groups.proximos} today={today} categoryNames={categoryNames} />
-      <Section title="Depois" items={groups.depois} today={today} categoryNames={categoryNames} />
-      <Section title="Pausadas" items={paused} today={today} categoryNames={categoryNames} />
+      {status === "atrasadas" && visible.length > 0 && groups.atrasadas.length === 0 && (
+        <p className="text-emerald-700">Nada atrasado aqui. Tudo em dia!</p>
+      )}
+      {status === "em-dia" && visible.length > 0 && emDia.length === 0 && (
+        <p className="text-stone-500">Nenhuma manutenção em dia.</p>
+      )}
+
+      {show("atrasadas") && <Section title="Atrasadas" items={groups.atrasadas} today={today} categoryNames={categoryNames} />}
+      {show("em-dia") && <Section title="Próximos 30 dias" items={groups.proximos} today={today} categoryNames={categoryNames} />}
+      {show("em-dia") && <Section title="Depois" items={groups.depois} today={today} categoryNames={categoryNames} />}
+      {show("pausadas") && <Section title="Pausadas" items={paused} today={today} categoryNames={categoryNames} />}
     </div>
   );
 }
